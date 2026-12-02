@@ -1,0 +1,5 @@
+Exception in thread "main" java.lang.IllegalStateException: erro sem tratamento
+	at TesteNaoTratada.falha(TesteNaoTratada.java:10)
+	at TesteNaoTratada.falha(TesteNaoTratada.java:12)
+	at TesteNaoTratada.falha(TesteNaoTratada.java:12)
+	at TesteNaoTratada.main(TesteNaoTratada.java:17)

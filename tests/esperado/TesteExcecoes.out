@@ -1,0 +1,18 @@
+capturou: chegou ao fundo, codigo 42
+finally com x = 5
+10
+catch: negativo: -3
+finally com x = -3
+-1
+ArithmeticException: / by zero
+ArithmeticException (long): / by zero
+AIOOBE: Index 3 out of bounds for length 3
+NullPointerException capturada
+NegativeArraySizeException: -2
+ClassCastException capturada
+de novo: relançada
+a superclasse pegou: java.lang.IllegalStateException: estado
+finally interno
+externo: dentro
+StackOverflowError capturado
+fim

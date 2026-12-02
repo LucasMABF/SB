@@ -1,0 +1,23 @@
+inicializando TesteObjetos.contador
+main começou, contador = 100
+Rex faz au
+Mimi faz miau e tem 7 vidas
+Bidu faz au
+animais criados: 3
+Animal(Mimi)
+concatenado: Animal(Rex)
+retangulo com area 7.0
+quadrado com area 16.0
+antes de usar Derivada
+clinit de Base
+inicializando Base.valorBase
+clinit de Derivada
+Derivada.x = 5
+d.v = 2, ((Base) d).v = 1
+valor() = 21
+true
+true
+false
+largura do cast: 4.0
+false
+o mesmo objeto: true, objetos diferentes: false

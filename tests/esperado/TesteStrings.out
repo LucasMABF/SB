@@ -1,0 +1,19 @@
+i=42 l=12345678901 f=1.5 d=2.25 c=ç z=true nada=null
+terça
+quarta
+desconhecido
+Software Básico tem 15 caracteres
+charAt(9) = B
+substring = Básico|Soft
+indexOf('w') = 4
+equals: true false
+hashCode: 2301506 2020885274
+compareTo: 17 -17 0
+concat: Software!
+vazia: true false
+3.0truex7
+JVM 2026 em 8.5% (16)
+012345678901234567890123456789
+acentos: ação, coração, pão; emoji: 😀
+A123.54.5falsefim
+ola!

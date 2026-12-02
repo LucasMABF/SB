@@ -47,6 +47,31 @@ Para comparar a saída: jclasslib (https://github.com/ingokegel/jclasslib) ou
 - [ ] Roteiro e gravação do vídeo (5 min): o que foi feito, o que não foi, como compilar/rodar
 - [ ] Empacotar a entrega (fontes + Makefile + README, vídeo, slides, resumo)
 
+## JVM (projeto em `docs/PROJETO_JVM.md`)
+
+Implementada sobre o parser do exibidor: `./jvm run X.class`. Os 14 exemplos
+com `main` e as 8 classes de teste de `tests/java/` produzem a mesma saída da
+JVM do Java (`make test-jvm`, gabarito em `tests/esperado/`).
+
+- [x] a) Laço principal e instruções básicas (`src/interpreter.c`): tabela de
+      handlers em `opcodes.c`, constantes, load/store, pilha, aritmética,
+      conversões, comparações, desvios, switches e `wide`
+- [x] b, d, e) Heap, arrays e objetos (`src/heap.c`): `new`, `newarray`,
+      `anewarray`, `multianewarray`, `arraylength`, `getfield`, `putfield`,
+      `xaload`, `xastore`
+- [x] c) Carga e área de métodos (`src/method_area.c`): carga sob demanda,
+      Code decodificado, layout dos campos, estados, `<clinit>`, resolução do
+      pool em cache, `getstatic`, `putstatic`
+- [x] f) Frames e chamadas (`src/frames.c`): frames, `invoke*`, `return`,
+      método virtual, `athrow`, tabela de exceções e stack trace
+- [x] Biblioteca simulada e integração (`src/native.c`, `src/vm.c`,
+      `src/main.c`): modos `run` e `view`, `System.out`, `String`,
+      `StringBuilder`/`StringBuffer`, `Math`, exceções, `instanceof`, `checkcast`
+- [x] Classes de teste (`tests/java/Teste*.java`) e `make test-jvm`
+- [x] `make cppcheck` sem achados com o código da JVM
+- [ ] `make asan` e `make fuzz` em Linux com a JVM
+- [ ] Resumo das atividades da JVM (quem fez cada parte)
+
 ## Regras rápidas
 - Cada pessoa mexe principalmente no(s) seu(s) arquivo(s), para evitar conflitos de merge.
 - Antes de subir: `make` sem warnings e `make test` sem regressões.

@@ -1,8 +1,9 @@
 CC      := gcc
 CFLAGS  := -std=c99 -Wall -Wextra -pedantic -O2 -g
-TARGET  := leitor-exibidor
+LDLIBS  := -lm
+TARGET  := jvm
 
-# No Windows (MinGW) o gcc gera leitor-exibidor.exe
+# No Windows (MinGW) o gcc gera jvm.exe
 ifeq ($(OS),Windows_NT)
 TARGET  := $(TARGET).exe
 endif
@@ -11,12 +12,12 @@ SRCS := $(wildcard src/*.c)
 OBJS := $(SRCS:src/%.c=build/%.o)
 DEPS := $(OBJS:.o=.d)
 
-.PHONY: all clean test asan cppcheck fuzz
+.PHONY: all clean test test-view test-jvm asan cppcheck fuzz
 
 all: $(TARGET)
 
 $(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) $^ -o $@
+	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
 
 build/%.o: src/%.c | build
 	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
@@ -24,9 +25,16 @@ build/%.o: src/%.c | build
 build:
 	mkdir -p build
 
+# Testa os dois modos: o exibidor e a execução (comparada com a JVM do Java).
+test: test-view test-jvm
+
 # Roda o exibidor em todos os exemplos e resume o resultado.
-test: all
+test-view: all
 	sh scripts/run_examples.sh
+
+# Executa as classes com main e compara a saída com tests/esperado/.
+test-jvm: all
+	sh scripts/run_jvm_tests.sh
 
 # Compila com AddressSanitizer/UBSan para caçar acessos inválidos de memória.
 asan: clean
@@ -51,7 +59,7 @@ FUZZ_SRCS := fuzz/fuzz_classfile.c $(filter-out src/main.c,$(SRCS))
 $(FUZZ_BIN): $(FUZZ_SRCS) $(wildcard src/*.h)
 	mkdir -p build/fuzz
 	clang -std=c99 -g -O1 -fsanitize=fuzzer,address,undefined \
-	      -fno-sanitize-recover=undefined -I src $(FUZZ_SRCS) -o $@
+	      -fno-sanitize-recover=undefined -I src $(FUZZ_SRCS) -o $@ -lm
 
 fuzz: $(FUZZ_BIN)
 	mkdir -p build/fuzz/corpus

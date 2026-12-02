@@ -3,8 +3,10 @@
  * @brief Tabela de opcodes da JVM: mnemônico + formato dos operandos.
  *
  * Em vez de um switch gigante, cada opcode tem uma entrada na tabela dizendo
- * o nome e o "tipo" de operando. O disassembler (bytecode.c) usa o tipo
- * para saber quantos bytes ler e como exibir.
+ * o nome, o "tipo" de operando e a função que o executa. O disassembler
+ * (bytecode.c) usa o tipo para saber quantos bytes ler e como exibir; o
+ * interpretador (interpreter.c) usa o handler. Assim cada opcode é definido
+ * em um único lugar.
  */
 #ifndef OPCODES_H
 #define OPCODES_H
@@ -30,9 +32,18 @@ typedef enum {
     OPK_WIDE              /* modifica a instrução seguinte            wide */
 } OperandKind;
 
+/*
+ * Função que executa a instrução na JVM (modo run). Recebe o opcode para que
+ * instruções da mesma família (iload_0..iload_3) compartilhem o handler.
+ */
+struct VM;
+struct Frame;
+typedef void (*Handler)(struct VM *vm, struct Frame *f, u1 op);
+
 typedef struct {
     const char *mnemonic;   /* NULL = opcode não mapeado / inválido */
     OperandKind kind;
+    Handler     handler;    /* usado pelo interpretador (handlers.h) */
 } OpcodeInfo;
 
 extern const OpcodeInfo OPCODES[256];

@@ -1,5 +1,7 @@
 build/
 out/
+jvm
+jvm.exe
 leitor-exibidor
 leitor-exibidor.exe
 *.o
