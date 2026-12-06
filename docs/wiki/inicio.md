@@ -49,16 +49,17 @@ O código compila sem nenhum warning com essas opções. No Windows o executáve
 ./jvm view examples/Belote.class            # leitor-exibidor
 ./jvm view examples/Belote.class > out.txt  # saída do exibidor em arquivo
 ./jvm run  examples/Belote.class            # interpretador: executa o main
-./jvm run  tests/classes/TesteExcecoes.class
+./jvm run  examples/fibonacci.class
 ```
 
 As outras classes usadas pelo programa (no `Belote`, as classes `Carta` e
 `Jogador`) são carregadas do diretório do arquivo passado. Os argumentos
 depois do arquivo vão para o `String[] args` do `main`.
 
-Código de saída do `run`: 0 se o `main` terminou; 1 se uma exceção não foi
-tratada (mensagem e stack trace em stderr, como na JVM do Java) ou se houve um
-erro fatal; ou o valor passado a `System.exit(n)`.
+Código de saída do `run`: 0 se o `main` terminou; 1 se houve uma exceção
+(mensagem em stderr no formato da JVM do Java, por exemplo
+`Exception in thread "main" java.lang.ArithmeticException: / by zero`) ou um
+erro fatal.
 
 Os programas devem ser compilados com `javac --release 8`.
 
@@ -66,7 +67,7 @@ Os programas devem ser compilados com `javac --release 8`.
 
 ```sh
 make test       # test-view (exibidor) e test-jvm (interpretador)
-make test-jvm   # roda 22 programas e compara com a saída da JVM do Java
+make test-jvm   # roda 15 programas e compara com a saída da JVM do Java
 make cppcheck   # análise estática
 ```
 
@@ -89,13 +90,17 @@ encerra com a mensagem `opcode reservado`.
 
 Também ficaram de fora:
 
-- threads: `monitorenter` e `monitorexit` só conferem a referência;
+- threads: `monitorenter` e `monitorexit` não têm efeito;
 - coletor de lixo: a memória é liberada no fim da execução;
-- o verificador de tipos completo da JVMS (com o StackMapTable). A JVM confere
-  limites de pilha, locais, desvios e referências, e encerra com `VerifyError`
-  em vez de acessar memória inválida;
+- `try/catch` de exceções geradas pela própria JVM (divisão por zero, `null`,
+  índice fora do array): a JVM imprime a exceção e encerra. As exceções
+  lançadas pelo programa com `throw` podem ser capturadas;
+- o verificador de tipos da JVMS (com o StackMapTable): na ligação, a JVM
+  verifica os metadados da classe e o bytecode (cada instrução inteira dentro
+  do código e a tabela de exceções apontando para dentro do código), e encerra
+  com `VerifyError` se algo estiver errado;
 - classes da biblioteca Java que não estão em `native.c` (por exemplo,
-  `ArrayList` e `Scanner`): a JVM diz qual classe faltou e encerra.
+  `Math`, `ArrayList` e `Scanner`): a JVM diz qual classe faltou e encerra.
 
 ## Gerar esta wiki
 

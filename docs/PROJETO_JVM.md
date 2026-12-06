@@ -3,6 +3,14 @@
 Base para os slides da entrega "Apresentação do projeto lógico da JVM"
 (Software Básico, UnB). Cada seção `## Slide` corresponde a um slide.
 
+> **Mudança depois da apresentação:** por orientação do professor, a
+> implementação não usa o `Slot` de 8 bytes descrito nos slides 3, 6, 8 e 9.
+> Variáveis locais, pilha de operandos e campos guardam valores de 32 bits
+> (`u4`), com `long` e `double` em dois, e a referência é um índice de 32 bits
+> numa tabela que guarda o ponteiro de cada objeto. Também ficou de fora o
+> `try/catch` das exceções geradas pela JVM. A
+> implementação final está descrita no `README.md` e em `src/runtime.h`.
+
 ## O que esta entrega exige
 
 Slides, com um envio por grupo e 5 minutos de apresentação, contendo:

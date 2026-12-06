@@ -3,8 +3,8 @@
  * @brief Funções que executam cada instrução (referenciadas em opcodes.c).
  *
  * Todas têm a assinatura Handler (opcodes.h). Cada handler avança o pc da
- * instrução que executou; os que lançam exceção ou trocam de frame retornam
- * sem mexer no frame antigo.
+ * instrução que executou; os que trocam de frame (invoke, return, athrow)
+ * retornam sem mexer no frame antigo.
  */
 #ifndef HANDLERS_H
 #define HANDLERS_H

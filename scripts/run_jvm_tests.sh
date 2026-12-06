@@ -1,10 +1,9 @@
 #!/bin/sh
 # Executa na JVM cada classe que tem saída esperada em tests/esperado/ e compara
 # com a saída da JVM real do Java. O gabarito foi gerado com
-#     java -cp <diretório> <Classe> > tests/esperado/<Classe>.out 2> tests/esperado/<Classe>.err
-# A classe é procurada em examples/ e depois em tests/classes/. Quando existe
-# um <Classe>.err (exceção não tratada), o esperado é código de saída 1 e o
-# mesmo texto em stderr; senão, código 0.
+#     java -cp <diretório> <Classe> > tests/esperado/<Classe>.out
+# A classe é procurada em examples/ e depois em tests/classes/. O esperado é a
+# mesma saída e o código de saída 0.
 
 BIN=./jvm
 OUT=out/jvm
@@ -20,16 +19,7 @@ for esperado in tests/esperado/*.out; do
     "$BIN" run "$classe" > "$OUT/$nome.out" 2> "$OUT/$nome.err"
     rc=$?
 
-    esperado_rc=0
-    [ -s "tests/esperado/$nome.err" ] && esperado_rc=1
-    passou=1
-    tr -d '\r' < "$OUT/$nome.out" | cmp -s - "$esperado" || passou=0
-    [ "$rc" -eq "$esperado_rc" ] || passou=0
-    if [ "$esperado_rc" -eq 1 ]; then
-        tr -d '\r' < "$OUT/$nome.err" | cmp -s - "tests/esperado/$nome.err" || passou=0
-    fi
-
-    if [ "$passou" -eq 1 ]; then
+    if [ "$rc" -eq 0 ] && tr -d '\r' < "$OUT/$nome.out" | cmp -s - "$esperado"; then
         printf "%-22s OK\n" "$nome"
         ok=$((ok + 1))
     else

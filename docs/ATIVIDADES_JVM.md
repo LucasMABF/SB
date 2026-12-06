@@ -19,9 +19,9 @@ entrega anterior, está em `docs/ATIVIDADES.md`.
 
 - Laço principal (`interp_run`): lê o opcode no pc do frame atual e chama o
   handler da tabela `OPCODES`, que ganhou uma coluna com a função de cada
-  instrução. pc fora do código e opcode inválido geram `VerifyError`.
-- Pilha de operandos com checagem de limite (`max_stack`); `long` e `double`
-  ocupam dois slots.
+  instrução.
+- Pilha de operandos e variáveis locais de 32 bits (`u4`); `long` e `double`
+  ocupam dois slots (parte alta e parte baixa).
 - Constantes (`iconst`, `bipush`, `sipush`, `ldc`, `ldc_w`, `ldc2_w`, incluindo
   as strings do pool), load/store, `iinc` e `wide`.
 - Pilha (`pop`, `dup*`, `swap`) e aritmética de `int`, `long`, `float` e
@@ -34,24 +34,23 @@ entrega anterior, está em `docs/ATIVIDADES.md`.
 ## Antonio Coelho: heap, arrays e objetos (`src/heap.c`)
 
 - Cabeçalho comum (`ObjectHeader`) para objetos e arrays; o array guarda o
-  descritor (`[I`, `[LCarta;`), usado por `instanceof`, `checkcast` e
-  `aastore`.
-- Registro de tudo o que foi alocado, em uma tabela hash, usado por
-  `heap_check_ref` para recusar referências inválidas; liberação de tudo no
-  fim da execução.
+  descritor (`[I`, `[LCarta;`), usado por `instanceof` e `checkcast`.
+- Tabela de referências: a referência guardada nos slots é um índice de 32
+  bits na tabela, que guarda o ponteiro de cada objeto (0 é `null`); a tabela
+  cresce sob demanda e é liberada inteira no fim da execução.
 - `new` (inicializando a classe antes), `newarray`, `anewarray`,
   `multianewarray` e `arraylength`.
 - `getfield` e `putfield`, com o campo resolvido pela área de métodos.
 - `xaload` e `xastore`, com `NullPointerException`,
-  `ArrayIndexOutOfBoundsException`, `NegativeArraySizeException` e
-  `ArrayStoreException`.
+  `ArrayIndexOutOfBoundsException` e `NegativeArraySizeException`.
 
 ## Lucas Mendes: área de métodos e coordenação (`src/method_area.c`)
 
 - Carga das classes sob demanda, do diretório da classe principal, usando o
   parser do leitor-exibidor; as classes `java/*` vêm da biblioteca simulada.
-- Ligação: superclasse e interfaces, layout dos campos (os herdados primeiro)
-  e o atributo Code decodificado uma vez por método.
+- Ligação: superclasse e interfaces, verificação dos metadados e do bytecode
+  (`VerifyError`), layout dos campos (os herdados primeiro) e o atributo Code
+  decodificado uma vez por método.
 - Estados da classe e `<clinit>`: o frame do `<clinit>` é empilhado e a
   instrução que pediu a classe é executada de novo depois dele.
 - Resolução das referências do pool (Class, Fieldref, Methodref,
@@ -68,25 +67,20 @@ entrega anterior, está em `docs/ATIVIDADES.md`.
   dos métodos da biblioteca simulada.
 - `ireturn`, `lreturn`, `freturn`, `dreturn`, `areturn` e `return`, levando o
   valor para a pilha do chamador.
-- `athrow` e exceções criadas pela JVM: busca na tabela de exceções (com o
-  tipo do catch e as subclasses), desempilhamento dos frames e `finally`.
-- Exceção não tratada: stack trace em stderr no formato da JVM do Java, com o
-  arquivo (SourceFile) e a linha (LineNumberTable), e código de saída 1.
-- `vm_call_java`: permite que a biblioteca simulada chame um método Java (por
-  exemplo, o `toString` de um objeto dentro do `println`).
+- `athrow`: busca na tabela de exceções (com o tipo do catch e as
+  subclasses) e desempilhamento dos frames.
+- Exceção não tratada: mensagem em stderr no formato da JVM do Java e código
+  de saída 1.
 
 ## Daniel Morais: biblioteca simulada, integração e testes (`src/native.c`, `src/vm.c`, `src/main.c`)
 
 - Modos `view` e `run` no `main`; `vm_run` executa o `main` com os argumentos,
   roda o `<clinit>` da classe principal e libera a memória no fim.
-- Códigos de saída (0, 1 ou o valor do `System.exit`) e `vm_fatal`, que volta
-  para `vm_run` por `longjmp`.
-- Biblioteca simulada em C: `Object`, `String`, `StringBuilder`,
-  `StringBuffer`, `System.out` (com `float` e `double` impressos como no
-  Java), `Math`, `System.exit` e a hierarquia de exceções (`Throwable`,
-  `Exception`, `RuntimeException` e as subclasses usadas pela JVM).
-- `instanceof` e `checkcast`; conferência dos tipos dos argumentos dos
-  métodos nativos.
-- Testes: classes `tests/java/Teste*.java`, gabarito gerado com a JVM do Java
-  em `tests/esperado/`, `scripts/run_jvm_tests.sh` e `make test-jvm`;
-  `make cppcheck` sem achados.
+- Códigos de saída (0 ou 1), `vm_exception` (exceções, no formato da JVM do
+  Java) e `vm_fatal` (erros fatais), que voltam para `vm_run` por `longjmp`.
+- Biblioteca simulada em C: `Object`, `String`, `StringBuffer`,
+  `StringBuilder`, `System.out` (com `float` e `double` impressos como no
+  Java) e `Throwable`, `Exception` e `RuntimeException`.
+- `instanceof` e `checkcast`.
+- Testes: gabarito gerado com a JVM do Java em `tests/esperado/`,
+  `scripts/run_jvm_tests.sh` e `make test-jvm`; `make cppcheck` sem achados.

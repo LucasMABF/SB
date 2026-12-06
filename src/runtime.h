@@ -1,12 +1,18 @@
 /**
  * @file runtime.h
- * @brief Estruturas da JVM em execução (ver docs/PROJETO_JVM.md): o slot, o
- *        heap (objetos e arrays), a área de métodos (Class, Method, Field), a
- *        pilha de frames e o estado da máquina (VM).
+ * @brief Estruturas da JVM em execução: o heap (objetos e arrays) e a tabela
+ *        de referências, a área de métodos (Class, Method, Field), a pilha de
+ *        frames e o estado da máquina (VM).
+ *
+ * Modelo de 32 bits (JVMS §2.6): cada posição das variáveis locais, da pilha
+ * de operandos e dos campos é um u4. int, float, char, short, byte, boolean e
+ * referência ocupam um u4; long e double ocupam dois (a parte alta primeiro).
+ * Uma referência não é um ponteiro: é um índice na tabela de referências da VM
+ * (vm->refs), e 0 é null. Assim ela cabe em 32 bits em qualquer máquina.
  *
  * Divisão dos módulos:
  *   interpreter.c  laço principal e instruções básicas
- *   heap.c         alocação, objetos e arrays
+ *   heap.c         tabela de referências, objetos e arrays
  *   method_area.c  carga de classes, `<clinit>` e resolução do pool
  *   frames.c       frames, chamadas, retorno e exceções
  *   native.c       biblioteca Java simulada em C
@@ -27,48 +33,29 @@ typedef struct Frame  Frame;
 typedef struct VM     VM;
 
 /* ---------------------------------------------------------------------- */
-/* Slot                                                                   */
-/* ---------------------------------------------------------------------- */
-
-/*
- * Cada posição das variáveis locais e da pilha de operandos. A instrução
- * define o campo usado (iadd lê .i, dadd lê .d). long e double ficam no
- * primeiro de DOIS slots e o segundo fica vazio, para que a numeração das
- * locais e instruções como dup2 sigam a JVMS. O long vem primeiro porque é o
- * maior membro: assim `Slot s = {0}` zera os 8 bytes, e não só os 4 do int.
- */
-typedef union {
-    int64_t l;
-    int32_t i;
-    float   f;
-    double  d;
-    void   *ref;
-} Slot;
-
-/* ---------------------------------------------------------------------- */
 /* Heap                                                                   */
 /* ---------------------------------------------------------------------- */
 
 enum { KIND_OBJECT = 1, KIND_ARRAY = 2 };
 
-/* Cabeçalho comum a objetos e arrays. A referência Java é o endereço dele. */
-typedef struct ObjectHeader {
-    struct ObjectHeader *next_alloc;   /* lista de todas as alocações (liberadas no fim) */
-    Class *class;                      /* para arrays: java/lang/Object */
-    u1     kind;                       /* KIND_OBJECT ou KIND_ARRAY */
+/* Cabeçalho comum a objetos e arrays. */
+typedef struct {
+    Class *class;     /* classe do objeto; para arrays, java/lang/Object */
+    u4     ref;       /* índice deste objeto na tabela de referências */
+    u1     kind;      /* KIND_OBJECT ou KIND_ARRAY */
 } ObjectHeader;
 
 typedef struct {
     ObjectHeader hdr;
-    Slot fields[];                     /* um slot por campo, inclusive long/double */
+    u4 fields[];      /* um u4 por campo; long e double usam dois */
 } Object;
 
 typedef struct {
     ObjectHeader hdr;
     int32_t     length;
-    const char *type;                  /* descritor, ex.: "[I", "[LCarta;" */
-    u1          elem_size;             /* tamanho real de cada elemento em bytes */
-    int64_t     data[];                /* int64_t só para garantir o alinhamento */
+    const char *type;      /* descritor, ex.: "[I", "[LCarta;" */
+    u1          elem_size; /* tamanho de cada elemento em bytes (referência = 4) */
+    int64_t     data[];    /* int64_t só para garantir o alinhamento */
 } Array;
 
 /* ---------------------------------------------------------------------- */
@@ -83,11 +70,11 @@ typedef enum {
 } ClassState;
 
 /*
- * Método nativo (biblioteca simulada). `args` aponta para os argumentos na
- * pilha do chamador (args[0] = this nos métodos de instância); o resultado
- * vai em *ret. Retorna 0 se lançou uma exceção (deixada em vm->pending).
+ * Método da biblioteca simulada. `args` aponta para os argumentos na pilha do
+ * chamador (args[0] = this nos métodos de instância); o resultado vai em ret
+ * (ret[0], ou ret[0] e ret[1] para long e double).
  */
-typedef int (*NativeFn)(VM *vm, const Slot *args, Slot *ret);
+typedef void (*NativeFn)(VM *vm, const u4 *args, u4 *ret);
 
 struct Method {
     const char *name;
@@ -103,8 +90,6 @@ struct Method {
     const u1   *code;
     u2          exception_table_length;
     const u1   *exception_table;    /* 8 bytes por entrada, big-endian */
-    u2          line_count;
-    const u1   *line_numbers;       /* LineNumberTable, para o stack trace */
     NativeFn    native;             /* != NULL nos métodos da biblioteca simulada */
 };
 
@@ -119,7 +104,6 @@ struct Field {
 struct Class {
     const char  *name;              /* ex.: "java/lang/Object", "Belote" */
     ClassFile   *cf;                /* NULL nas classes da biblioteca simulada */
-    const char  *source_file;       /* atributo SourceFile (ou NULL) */
     u2           access;
     Class       *super;
     Class      **interfaces;
@@ -128,8 +112,7 @@ struct Class {
     u2           methods_count;
     Field       *fields;
     u2           fields_count;
-    Slot        *static_fields;
-    u2           static_count;
+    u4          *static_fields;
     u2           instance_slots;    /* campos da superclasse + os próprios */
     void       **resolved;          /* cache da resolução, por índice do pool */
     ClassState   state;
@@ -143,8 +126,7 @@ struct Class {
 typedef enum {
     FRAME_MAIN,      /* método main: o return encerra a execução */
     FRAME_INVOKE,    /* invoke*: o resultado vai para a pilha do chamador */
-    FRAME_CLINIT,    /* <clinit>: o chamador reexecuta a instrução que pediu a inicialização */
-    FRAME_NESTED     /* chamado por um método nativo (ex.: toString de println(Object)) */
+    FRAME_CLINIT     /* <clinit>: o chamador reexecuta a instrução que pediu a inicialização */
 } FrameKind;
 
 struct Frame {
@@ -153,11 +135,10 @@ struct Frame {
     u4        pc;
     FrameKind kind;
     u1        return_advance;    /* tamanho do invoke a pular no chamador ao retornar */
-    Slot     *locals;
-    Slot     *stack;             /* base da pilha de operandos */
-    Slot     *sp;                /* próximo slot livre */
-    Slot     *limit;             /* fim da pilha de operandos */
-    Slot      slots[];           /* max_locals + max_stack */
+    u4       *locals;
+    u4       *stack;             /* base da pilha de operandos */
+    u4       *sp;                /* próximo slot livre */
+    u4        slots[];           /* max_locals + max_stack */
 };
 
 /* ---------------------------------------------------------------------- */
@@ -165,34 +146,29 @@ struct Frame {
 /* ---------------------------------------------------------------------- */
 
 struct VM {
-    char         *classpath;      /* diretório de onde as classes são carregadas */
-    Class       **classes;        /* área de métodos: classes carregadas */
-    size_t        class_count;
-    size_t        class_cap;
-    ObjectHeader *heap;           /* lista de alocações */
-    const void  **objects;        /* tabela hash com o endereço de cada objeto/array */
-    size_t        objects_count;
-    size_t        objects_cap;
-    Frame        *frame;          /* frame atual (topo da pilha) */
-    int           depth;          /* nº de frames, para o StackOverflowError */
-    Frame        *barrier;        /* frame de onde um nativo chamou Java (ou NULL) */
-    Object       *pending;        /* exceção lançada por um nativo, ainda não tratada */
-    Slot          nested_ret;     /* resultado de um método chamado por um nativo */
-    char        **interned;       /* strings C que vivem até o fim (descritores de array) */
-    size_t        interned_count;
-    size_t        interned_cap;
-    jmp_buf       exit_jmp;       /* fim da execução (erro fatal, exceção não tratada, System.exit) */
-    int           exit_code;
+    char     *classpath;      /* diretório de onde as classes são carregadas */
+    Class   **classes;        /* área de métodos: classes carregadas */
+    size_t    class_count;
+    size_t    class_cap;
+    void    **refs;           /* tabela de referências: refs[r] é o objeto r (0 = null) */
+    u4        ref_count;
+    u4        ref_cap;
+    Frame    *frame;          /* frame atual (topo da pilha) */
+    int       depth;          /* nº de frames, para o StackOverflowError */
+    char    **interned;       /* strings C que vivem até o fim (descritores de array) */
+    size_t    interned_count;
+    size_t    interned_cap;
+    jmp_buf   exit_jmp;       /* fim da execução (erro, exceção não tratada) */
+    int       exit_code;
 };
 
 /* Profundidade máxima da pilha de frames (StackOverflowError). */
 #define MAX_FRAMES 4096
 
-/* Campos internos de java/lang/Throwable (biblioteca simulada). */
-#define THROWABLE_MESSAGE 0     /* String com a mensagem (ou null) */
-#define THROWABLE_TRACE   1     /* String com as linhas "\tat ..." */
+/* Campo interno de java/lang/Throwable (biblioteca simulada): a mensagem. */
+#define THROWABLE_MESSAGE 0
 
-/* 1 se o descritor de campo é long ou double (dois slots na pilha). */
+/* 1 se o descritor de campo é long ou double (dois slots). */
 static inline int descriptor_is_wide(const char *d)
 {
     return d[0] == 'J' || d[0] == 'D';
@@ -216,14 +192,19 @@ static inline int descriptor_is_wide(const char *d)
 int vm_run(const char *path, int argc, char **argv);
 
 /**
- * Erro que impede a execução (classe inexistente, .class corrompido...):
- * imprime e encerra. Não retorna (volta direto para vm_run com longjmp); o
- * atributo avisa isso ao compilador e ao cppcheck e confere o formato.
+ * Erro que impede a execução (classe inexistente, instrução não suportada...):
+ * imprime e encerra com código 1. Não retorna (volta direto para vm_run com
+ * longjmp).
  */
 void vm_fatal(const char *fmt, ...) __attribute__((noreturn, format(printf, 1, 2)));
 
-/** Encerra a execução com o código dado (System.exit). Não retorna. */
-void vm_exit(VM *vm, int code) __attribute__((noreturn));
+/**
+ * Exceção gerada pela própria JVM (divisão por zero, null, índice inválido...)
+ * ou lançada pelo programa e não tratada: imprime como a JVM do Java
+ * ("Exception in thread "main" java.lang.X: mensagem") e encerra com código 1.
+ * `message` pode ser NULL. Não retorna.
+ */
+void vm_exception(const char *class_name, const char *message) __attribute__((noreturn));
 
 /** Cópia de `s` que vive até o fim da VM; strings iguais devolvem o mesmo ponteiro. */
 const char *vm_intern(VM *vm, const char *s);
@@ -232,11 +213,11 @@ const char *vm_intern(VM *vm, const char *s);
 /* interpreter.c                                                          */
 /* ---------------------------------------------------------------------- */
 
-/** Executa instruções até o frame atual voltar a ser `stop` (NULL = fim do programa). */
-void interp_run(VM *vm, const Frame *stop);
+/** Executa instruções até não restar nenhum frame. */
+void interp_run(VM *vm);
 
-void    push(Frame *f, Slot v);
-Slot    pop(Frame *f);
+void    push(Frame *f, u4 v);
+u4      pop(Frame *f);
 void    push_int(Frame *f, int32_t v);
 int32_t pop_int(Frame *f);
 void    push_long(Frame *f, int64_t v);
@@ -245,13 +226,19 @@ void    push_float(Frame *f, float v);
 float   pop_float(Frame *f);
 void    push_double(Frame *f, double v);
 double  pop_double(Frame *f);
-void    push_ref(Frame *f, void *ref);
-void   *pop_ref(Frame *f);
 
-/** Operandos da instrução atual: byte `off` depois do opcode (com checagem de limites). */
-u1      code_u1(Frame *f, u4 off);
-u2      code_u2(Frame *f, u4 off);
-int32_t code_s4(Frame *f, u4 off);
+/* Conversões entre u4 e os tipos do Java. */
+float   u4_to_float(u4 v);
+u4      float_to_u4(float v);
+int64_t u4_to_long(u4 high, u4 low);
+double  u4_to_double(u4 high, u4 low);
+void    long_to_u4(int64_t v, u4 *high, u4 *low);
+void    double_to_u4(double v, u4 *high, u4 *low);
+
+/** Operandos da instrução atual: byte `off` depois do opcode. */
+u1      code_u1(const Frame *f, u4 off);
+u2      code_u2(const Frame *f, u4 off);
+int32_t code_s4(const Frame *f, u4 off);
 
 /* ---------------------------------------------------------------------- */
 /* heap.c                                                                 */
@@ -260,18 +247,18 @@ int32_t code_s4(Frame *f, u4 off);
 Object *heap_new_object(VM *vm, Class *cls);
 /** Cria um array com o descritor `type` (ex.: "[I"); length >= 0. */
 Array  *heap_new_array(VM *vm, const char *type, int32_t length);
-/** Elementos do array; o tipo real (int32_t, float, void*...) é escolhido pela instrução. */
+/** Elementos do array; o tipo real (int32_t, float, u4...) é escolhido pela instrução. */
 static inline void *array_elems(const Array *a)
 {
     return (void *)a->data;
 }
+/** Objeto da referência `r` (NULL se r é 0). */
+void   *deref(const VM *vm, u4 r);
+/** Referência (índice na tabela) de um objeto ou array (0 se for NULL). */
+u4      ref_of(const void *obj);
+void    push_ref(Frame *f, const void *obj);
+void   *pop_ref(const VM *vm, Frame *f);
 void    heap_free_all(VM *vm);
-/**
- * Confere se `ref` é null ou um objeto/array criado pelo heap. Sem o
- * verificador de bytecode da JVMS, um .class corrompido poderia usar um int
- * como referência; isso vira erro fatal em vez de um acesso inválido à memória.
- */
-void    heap_check_ref(const VM *vm, const void *ref);
 
 /* ---------------------------------------------------------------------- */
 /* method_area.c                                                          */
@@ -289,7 +276,7 @@ void    class_register(VM *vm, Class *cls);
 int     class_initialize(VM *vm, Class *cls);
 Class  *resolve_class(VM *vm, Class *from, u2 idx);
 /** Nome do CONSTANT_Class `idx` (pode ser um descritor de array, ex.: "[I"), sem carregar. */
-const char *resolve_class_name(Class *from, u2 idx);
+const char *resolve_class_name(const Class *from, u2 idx);
 Field  *resolve_field(VM *vm, Class *from, u2 idx);
 Method *resolve_method(VM *vm, Class *from, u2 idx);
 /** Procura o método na classe, nas superclasses e nas interfaces. */
@@ -304,19 +291,9 @@ void    classes_free_all(VM *vm);
 /* frames.c                                                               */
 /* ---------------------------------------------------------------------- */
 
-/** Cria o frame de `m` no topo da pilha. Devolve NULL se a pilha estourou. */
+/** Cria o frame de `m` no topo da pilha. */
 Frame *frame_push(VM *vm, Method *m, FrameKind kind, u1 return_advance);
 void   frame_pop(VM *vm);
-/** Lança `exc`: procura um handler, desempilhando frames até achar. */
-void   vm_throw(VM *vm, Object *exc);
-/** Cria uma exceção da biblioteca (ex.: "java/lang/ArithmeticException") e a lança. */
-void   vm_throw_new(VM *vm, const char *class_name, const char *message);
-/** Cria o objeto de uma exceção da biblioteca, com mensagem e stack trace. */
-Object *exception_new(VM *vm, const char *class_name, const char *message);
-/** Chamada de um método Java a partir de código C (nativo). Devolve 0 se lançou exceção. */
-int    vm_call_java(VM *vm, Method *m, const Slot *args, Slot *ret);
-/** Escreve em `buf` as linhas "\tat Classe.metodo(Arquivo.java:linha)" da pilha atual. */
-void   stack_trace(VM *vm, char *buf, size_t n);
 
 /* ---------------------------------------------------------------------- */
 /* native.c                                                               */
@@ -328,8 +305,6 @@ Class  *native_define_class(VM *vm, const char *name);
 Object *string_new(VM *vm, const char *utf8);
 Object *string_new_mutf8(VM *vm, const u1 *bytes, u2 length);
 /** Escreve o texto de um String em UTF-8 em `buf` (truncado em n-1 bytes). */
-void    string_to_utf8(const Object *s, char *buf, size_t n);
-/** instanceof: 1 se o objeto pode ser atribuído ao tipo `name` (classe ou descritor de array). */
-int     instance_of(VM *vm, const ObjectHeader *obj, const char *name);
+void    string_to_utf8(const VM *vm, const Object *s, char *buf, size_t n);
 
 #endif

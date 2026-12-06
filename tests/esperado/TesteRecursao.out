@@ -1,7 +1,0 @@
-20! = 2432902008176640000
-fib(20) = 6765
-ackermann(2, 3) = 9
-par(101) = false, impar(101) = true
-profundo(3000) = 3000
-hanoi: AC AB CB AC BA BC AC 
-misto = 2.75

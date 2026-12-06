@@ -34,21 +34,22 @@ segue a ordem de uma execução: `1` é a primeira chamada do `./jvm run`, e
 | 5.2 | Interpretador → Área de métodos | `getstatic`, `putstatic` | Resolve o campo estático e inicializa a classe se for preciso |
 | 5.3 | Interpretador → Frames | `invoke*`, `xreturn`, `athrow` | Chamadas, retornos e exceções |
 | 5.3.1 | Frames → Área de métodos | `resolve_method`, `class_find_method` | Resolve o método e escolhe a versão virtual pela classe do objeto |
-| 5.3.2 | Frames → Biblioteca simulada | métodos de `java/*` | `System.out.println`, `String`, `StringBuilder`, `Math` e outros |
+| 5.3.2 | Frames → Biblioteca simulada | métodos de `java/*` | `System.out.println`, `StringBuffer.append` e os outros métodos simulados |
 | 5.3.3 | Biblioteca simulada → Heap | `string_new`, `heap_new_array`, `heap_new_object` | Strings e objetos criados pela biblioteca ficam no mesmo heap |
 | 6 | VM → Área de métodos e Heap | `classes_free_all`, `heap_free_all` | Libera toda a memória no fim da execução |
 
 ## Exceções e erros
 
-- **Exceção Java** (`ArithmeticException`, `NullPointerException`, `throw`):
-  quem detecta o erro (interpretador, heap ou biblioteca) chama
-  `vm_throw_new`, em `frames.c`. Ela cria o objeto da exceção no heap, procura
-  um handler na tabela de exceções do método e desempilha frames até achar
-  um. Se nenhum método trata a exceção, a JVM imprime o stack trace em stderr
-  e sai com código 1.
-- **Erro fatal** (classe inexistente, `.class` corrompido, `invokedynamic`):
-  qualquer módulo chama `vm_fatal`, em `vm.c`, que imprime a mensagem e volta
-  direto para `vm_run` por `longjmp`. A VM libera a memória e sai com código 1.
+- **Exceção lançada pelo programa** (`throw`): o `athrow`, em `frames.c`,
+  procura um handler na tabela de exceções do método e desempilha frames até
+  achar um. Se nenhum método trata a exceção, chama `vm_exception`.
+- **Exceção gerada pela JVM** (`ArithmeticException`, `NullPointerException`,
+  `ArrayIndexOutOfBoundsException`...): quem detecta o erro (interpretador,
+  heap, frames ou biblioteca) chama `vm_exception`, em `vm.c`.
+- `vm_exception` imprime `Exception in thread "main" <classe>: <mensagem>` em
+  stderr, como a JVM do Java, e `vm_fatal` imprime os erros fatais (classe
+  inexistente, `invokedynamic`). Os dois voltam direto para `vm_run` por
+  `longjmp`; a VM libera a memória e sai com código 1.
 
 ## Módulos
 
@@ -57,13 +58,15 @@ segue a ordem de uma execução: `1` é a primeira chamada do `./jvm run`, e
 | Ponto de entrada | `main.c` | Lê os argumentos e escolhe o modo `view` ou `run` |
 | Leitor do .class | `reader.c`, `classfile.c`, `constant_pool.c` | Leitura big-endian com checagem de limites, parser do `.class` e acesso ao pool de constantes |
 | Exibidor | `printer.c`, `attributes.c`, `bytecode.c`, `access_flags.c`, `util.c` | Exibição das seções, dos atributos, do bytecode e das access flags |
-| VM | `vm.c`, `runtime.h` | Estado da máquina, execução do `main`, erros fatais e encerramento |
+| VM | `vm.c`, `runtime.h` | Estado da máquina, execução do `main`, exceções, erros fatais e encerramento |
 | Interpretador | `interpreter.c`, `opcodes.c`, `handlers.h` | Laço principal, tabela de opcodes e instruções básicas: constantes, load/store, pilha, aritmética, conversões, comparações, desvios e switches |
-| Área de métodos | `method_area.c` | Carga sob demanda, layout dos campos, `<clinit>`, resolução do pool em cache, `getstatic` e `putstatic` |
-| Heap | `heap.c` | Objetos e arrays e as instruções que os manipulam |
-| Frames e exceções | `frames.c` | Pilha de frames, `invoke*`, `return`, método virtual, `athrow`, tabela de exceções e stack trace |
-| Biblioteca simulada | `native.c` | `System.out`, `String`, `StringBuilder`, `Math`, exceções, `instanceof` e `checkcast` |
+| Área de métodos | `method_area.c` | Carga sob demanda, verificação, layout dos campos, `<clinit>`, resolução do pool em cache, `getstatic` e `putstatic` |
+| Heap | `heap.c` | Tabela de referências, objetos e arrays e as instruções que os manipulam |
+| Frames e exceções | `frames.c` | Pilha de frames, `invoke*`, `return`, método virtual, `athrow` e tabela de exceções |
+| Biblioteca simulada | `native.c` | `System.out`, `String`, `StringBuffer`, `StringBuilder`, `Throwable`, `instanceof` e `checkcast` |
 
-As estruturas de dados (`Slot`, `Object`, `Array`, `Class`, `Method`, `Field`,
-`Frame` e `VM`) estão em `runtime.h` e descritas no projeto lógico,
-`docs/PROJETO_JVM.md`.
+As estruturas de dados (`Object`, `Array`, `Class`, `Method`, `Field`, `Frame`
+e `VM`) estão em `runtime.h`. Variáveis locais, pilha de operandos e campos
+guardam valores de 32 bits (`u4`): `long` e `double` ocupam dois, e uma
+referência é um índice na tabela de referências (`vm->refs`), com 0 para
+`null`.

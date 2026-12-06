@@ -45,9 +45,13 @@ asan: clean
 # ---------------------------------------------------------------------------
 
 # Análise estática. Falha (exit 1) se o cppcheck encontrar qualquer problema.
+# As duas supressões: os handlers (heap.c) e os métodos simulados (native.c)
+# têm a assinatura fixada pelas tabelas OPCODES e NATIVES, então o VM* não
+# pode virar const só em alguns deles.
 cppcheck:
 	cppcheck --std=c99 --enable=warning,style,performance,portability \
 	         --inline-suppr --suppress=missingIncludeSystem \
+	         --suppress=constParameterCallback --suppress=constParameterPointer:src/heap.c \
 	         --error-exitcode=1 --quiet -I src src fuzz
 
 # Fuzzing com libFuzzer (precisa do clang). Usa os .class de exemplo como

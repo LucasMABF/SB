@@ -3,12 +3,12 @@
  * @brief Ciclo de vida da JVM: carrega a classe principal, executa o main e
  *        libera tudo no fim.
  *
- * A execução termina de quatro formas, todas passando por vm_run:
+ * A execução termina de três formas, todas passando por vm_run:
  *   - o main retorna normalmente (código de saída 0);
- *   - uma exceção não é tratada (código 1, mensagem em stderr);
- *   - System.exit(n) (código n);
- *   - erro fatal da VM, como uma classe inexistente ou um .class corrompido
- *     (código 1). Esses casos usam longjmp para voltar direto a vm_run.
+ *   - uma exceção: gerada pela JVM (divisão por zero, null, índice inválido)
+ *     ou lançada pelo programa e não tratada (código 1, mensagem em stderr);
+ *   - um erro fatal, como uma classe inexistente (código 1).
+ * As duas últimas usam longjmp para voltar direto a vm_run.
  */
 #include "runtime.h"
 #include "constant_pool.h"
@@ -17,8 +17,17 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* VM em execução: usada por vm_fatal, que pode ser chamada de qualquer lugar. */
+/* VM em execução: usada por vm_fatal e vm_exception, chamadas de qualquer lugar. */
 static VM *current_vm;
+
+/* Volta para vm_run com código de saída 1. */
+static void stop(void) __attribute__((noreturn));
+static void stop(void)
+{
+    if (!current_vm) exit(1);
+    current_vm->exit_code = 1;
+    longjmp(current_vm->exit_jmp, 1);
+}
 
 void vm_fatal(const char *fmt, ...)
 {
@@ -29,15 +38,18 @@ void vm_fatal(const char *fmt, ...)
     vfprintf(stderr, fmt, ap);
     va_end(ap);
     fprintf(stderr, "\n");
-    if (!current_vm) exit(1);
-    current_vm->exit_code = 1;
-    longjmp(current_vm->exit_jmp, 1);
+    stop();
 }
 
-void vm_exit(VM *vm, int code)
+/* "java/lang/ArithmeticException" -> "java.lang.ArithmeticException" */
+void vm_exception(const char *class_name, const char *message)
 {
-    vm->exit_code = code;
-    longjmp(vm->exit_jmp, 1);
+    fflush(stdout);
+    fprintf(stderr, "Exception in thread \"main\" ");
+    for (const char *c = class_name; *c; c++) fputc(*c == '/' ? '.' : *c, stderr);
+    if (message) fprintf(stderr, ": %s", message);
+    fprintf(stderr, "\n");
+    stop();
 }
 
 const char *vm_intern(VM *vm, const char *s)
@@ -61,8 +73,7 @@ const char *vm_intern(VM *vm, const char *s)
 
 /*
  * A partir do caminho do .class principal, descobre o nome da classe (lendo
- * this_class) e o diretório de onde as demais classes serão carregadas. Para
- * uma classe em pacote (ex.: a/b/C em dir/a/b/C.class) o classpath é "dir".
+ * this_class) e o diretório de onde as demais classes serão carregadas.
  * Devolve 0 se o arquivo não puder ser lido.
  */
 static int locate_main_class(const char *path, char **classpath, char **class_name)
@@ -79,19 +90,6 @@ static int locate_main_class(const char *path, char **classpath, char **class_na
     size_t dir_len = 0;
     for (size_t i = 0; path[i]; i++)
         if (path[i] == '/' || path[i] == '\\') dir_len = i;
-
-    /* Tira do diretório o caminho do pacote, se ele estiver lá. */
-    const char *slash = strrchr(name, '/');
-    size_t pkg_len = slash ? (size_t)(slash - name) : 0;
-    if (pkg_len > 0 && dir_len >= pkg_len) {
-        size_t start = dir_len - pkg_len;
-        int match = (start == 0 || path[start - 1] == '/' || path[start - 1] == '\\');
-        for (size_t i = 0; i < pkg_len && match; i++) {
-            char c = path[start + i];
-            match = ((c == '\\' ? '/' : c) == name[i]);
-        }
-        if (match) dir_len = (start > 0) ? start - 1 : 0;
-    }
 
     *classpath = malloc(dir_len + 2);
     *class_name = malloc(strlen(name) + 1);
@@ -115,7 +113,7 @@ static Array *make_args(VM *vm, int argc, char **argv)
 {
     Array *args = heap_new_array(vm, "[Ljava/lang/String;", argc);
     for (int i = 0; i < argc; i++)
-        ((Object **)array_elems(args))[i] = string_new(vm, argv[i]);
+        ((u4 *)array_elems(args))[i] = ref_of(string_new(vm, argv[i]));
     return args;
 }
 
@@ -141,24 +139,17 @@ int vm_run(const char *path, int argc, char **argv)
 
     if (setjmp(vm->exit_jmp) == 0) {
         Class *main_class = class_load(vm, class_name);
-        Method *main_method = NULL;
-        for (u2 i = 0; i < main_class->methods_count; i++) {
-            Method *m = &main_class->methods[i];
-            if (strcmp(m->name, "main") == 0 && strcmp(m->descriptor, "([Ljava/lang/String;)V") == 0 &&
-                (m->access & ACC_STATIC))
-                main_method = m;
-        }
-        if (!main_method)
+        Method *main_method = class_find_method(main_class, "main", "([Ljava/lang/String;)V");
+        if (!main_method || !(main_method->access & ACC_STATIC))
             vm_fatal("a classe %s não tem o método public static void main(String[])", class_name);
 
         Frame *f = frame_push(vm, main_method, FRAME_MAIN, 0);
-        if (!f) vm_fatal("StackOverflowError");
-        f->locals[0].ref = make_args(vm, argc, argv);
+        f->locals[0] = ref_of(make_args(vm, argc, argv));
 
         /* O <clinit> da classe principal (e das superclasses) roda antes do main:
          * os frames dele ficam acima do frame do main. */
         class_initialize(vm, main_class);
-        interp_run(vm, NULL);
+        interp_run(vm);
     }
 
     fflush(stdout);

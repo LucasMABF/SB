@@ -1,14 +1,16 @@
 /**
  * @file method_area.c
  * @brief Área de métodos: carga das classes sob demanda, ligação (superclasse,
- *        layout dos campos, Code decodificado uma vez), inicialização
+ *        verificação, layout dos campos, Code decodificado uma vez), inicialização
  *        (`<clinit>`) e resolução das referências do pool, guardada em cache.
  *        Também as instruções getstatic e putstatic.
  */
 #include "handlers.h"
 #include "constant_pool.h"
+#include "opcodes.h"
 #include "reader.h"
 
+#include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -71,7 +73,6 @@ int method_parse_descriptor(Method *m)
     }
     p++;
     m->ret = (*p == '[') ? 'L' : *p;
-    if (!m->ret || !strchr("VBCDFIJLSZ", m->ret)) return 0;
     m->arg_slots = slots;
     return 1;
 }
@@ -93,7 +94,7 @@ static const attribute_info *find_attribute(const ClassFile *cf, u2 count, const
  * Code (JVMS §4.7.3), decodificado uma vez na carga. Os ponteiros apontam
  * para dentro do atributo, que vive junto com o ClassFile.
  */
-static void decode_code(const Class *cls, Method *m, const attribute_info *a)
+static void decode_code(Method *m, const attribute_info *a)
 {
     ByteReader r;
     br_init(&r, a->info, a->attribute_length);
@@ -103,79 +104,138 @@ static void decode_code(const Class *cls, Method *m, const attribute_info *a)
     m->code = br_bytes(&r, m->code_length);
     m->exception_table_length = br_u2(&r);
     m->exception_table = br_bytes(&r, (size_t)m->exception_table_length * 8);
-
-    u2 count = br_u2(&r);
-    for (u2 i = 0; i < count && br_ok(&r); i++) {
-        u2 name = br_u2(&r);
-        u4 len = br_u4(&r);
-        const u1 *info = br_bytes(&r, len);
-        if (info && len >= 2 && strcmp(cp_utf8(cls->cf, name), "LineNumberTable") == 0) {
-            u2 n = (u2)((info[0] << 8) | info[1]);
-            if (2 + (u4)n * 4 <= len) {
-                m->line_count = n;
-                m->line_numbers = info + 2;
-            }
-        }
-    }
-
-    u4 args = m->arg_slots + ((m->access & ACC_STATIC) ? 0u : 1u);
-    if (!br_ok(&r) || m->code_length == 0 || m->max_locals < args)
-        vm_fatal("ClassFormatError: atributo Code inválido em %s.%s%s", cls->name, m->name, m->descriptor);
 }
 
 /* Valor inicial de um campo estático com o atributo ConstantValue. */
 static void constant_value(VM *vm, Class *cls, const Field *fld, const attribute_info *a)
 {
-    if (a->attribute_length != 2) return;
     u2 idx = (u2)((a->info[0] << 8) | a->info[1]);
-    const cp_info *e = cp_get(cls->cf, idx, 0);
-    if (!e) return;
-    Slot *slot = &cls->static_fields[fld->offset];
+    const cp_info *e = &cls->cf->constant_pool[idx];
+    u4 *slot = &cls->static_fields[fld->offset];
     switch (e->tag) {
-    case CONSTANT_Integer: slot->i = cp_int_value(e); break;
-    case CONSTANT_Float:   slot->f = cp_float_value(e); break;
-    case CONSTANT_Long:    slot->l = cp_long_value(e); break;
-    case CONSTANT_Double:  slot->d = cp_double_value(e); break;
+    case CONSTANT_Integer: slot[0] = (u4)cp_int_value(e); break;
+    case CONSTANT_Float:   slot[0] = float_to_u4(cp_float_value(e)); break;
+    case CONSTANT_Long:    long_to_u4(cp_long_value(e), &slot[0], &slot[1]); break;
+    case CONSTANT_Double:  double_to_u4(cp_double_value(e), &slot[0], &slot[1]); break;
     case CONSTANT_String: {
-        const cp_info *s = cp_get(cls->cf, e->info.String.string_index, CONSTANT_Utf8);
-        if (s) slot->ref = string_new_mutf8(vm, s->info.Utf8.bytes, s->info.Utf8.length);
+        const cp_info *s = &cls->cf->constant_pool[e->info.String.string_index];
+        slot[0] = ref_of(string_new_mutf8(vm, s->info.Utf8.bytes, s->info.Utf8.length));
         break;
     }
     default: break;
     }
 }
 
+/* ---------------------------------------------------------------------- */
+/* Verificação (JVMS §4.10, etapa da ligação)                             */
+/* ---------------------------------------------------------------------- */
+
+static int32_t be32(const u1 *p)
+{
+    return (int32_t)(((u4)p[0] << 24) | ((u4)p[1] << 16) | ((u4)p[2] << 8) | p[3]);
+}
+
+/*
+ * Tamanho em bytes da instrução no pc, pelo tipo de operando da tabela
+ * OPCODES. Devolve 0 se o opcode não existe ou se um switch é inválido.
+ */
+static uint64_t instruction_size(const Method *m, u4 pc)
+{
+    const u1 *code = m->code;
+    u1 op = code[pc];
+    if (!OPCODES[op].mnemonic) return 0;
+    switch (OPCODES[op].kind) {
+    case OPK_NONE:
+        return 1;
+    case OPK_LOCAL: case OPK_BYTE: case OPK_CP_U1: case OPK_NEWARRAY:
+        return 2;
+    case OPK_SHORT: case OPK_CP_U2: case OPK_BRANCH2: case OPK_IINC:
+        return 3;
+    case OPK_MULTIANEWARRAY:
+        return 4;
+    case OPK_BRANCH4: case OPK_INVOKEINTERFACE: case OPK_INVOKEDYNAMIC:
+        return 5;
+    case OPK_WIDE:                                   /* wide iinc tem 6 bytes; os demais, 4 */
+        return (pc + 1 < m->code_length && code[pc + 1] == 0x84) ? 6 : 4;
+    case OPK_TABLESWITCH:
+    case OPK_LOOKUPSWITCH: {
+        /* Padding até múltiplo de 4, depois default e (low, high) ou npairs. */
+        u4 base = pc + 1 + (3 - pc % 4);
+        if ((uint64_t)base + 12 > m->code_length) return 0;
+        if (op == 0xaa) {
+            int64_t low = be32(code + base + 4), high = be32(code + base + 8);
+            if (high < low) return 0;
+            return (base - pc) + 12 + 4 * (uint64_t)(high - low + 1);
+        }
+        int32_t npairs = be32(code + base + 4);
+        if (npairs < 0) return 0;
+        return (base - pc) + 8 + 8 * (uint64_t)npairs;
+    }
+    }
+    return 0;
+}
+
+/*
+ * Verificação, como no projeto anterior: os metadados da classe (só
+ * java/lang/Object não tem superclasse, a superclasse de uma interface é
+ * java/lang/Object e ninguém herda de uma classe final) e o bytecode de cada
+ * método (tamanho do código, cada instrução inteira dentro do código e a
+ * tabela de exceções apontando para dentro do código).
+ */
+static void verify_class(const Class *cls)
+{
+    const ClassFile *cf = cls->cf;
+    if (cf->super_class == 0) {
+        if (strcmp(cls->name, "java/lang/Object") != 0) vm_fatal("VerifyError: %s não tem superclasse", cls->name);
+    } else if ((cls->access & ACC_INTERFACE) && strcmp(cls->super->name, "java/lang/Object") != 0) {
+        vm_fatal("VerifyError: a interface %s deve ter java/lang/Object como superclasse", cls->name);
+    } else if (cls->super->access & ACC_FINAL) {
+        vm_fatal("VerifyError: %s não pode herdar da classe final %s", cls->name, cls->super->name);
+    }
+
+    for (u2 i = 0; i < cls->methods_count; i++) {
+        const Method *m = &cls->methods[i];
+        if (m->access & (ACC_ABSTRACT | ACC_NATIVE)) continue;    /* sem Code */
+        if (!m->code || m->code_length == 0 || m->code_length >= 65536 ||
+            (m->exception_table_length > 0 && !m->exception_table))
+            vm_fatal("VerifyError: código inválido em %s.%s", cls->name, m->name);
+
+        for (u4 pc = 0; pc < m->code_length;) {
+            uint64_t size = instruction_size(m, pc);
+            if (size == 0 || pc + size > m->code_length)
+                vm_fatal("VerifyError: instrução inválida ou fora do código em %s.%s, pc %u", cls->name, m->name,
+                         (unsigned)pc);
+            pc += (u4)size;
+        }
+
+        const u1 *e = m->exception_table;
+        for (u2 k = 0; k < m->exception_table_length; k++, e += 8) {
+            u4 start = (u4)((e[0] << 8) | e[1]), end = (u4)((e[2] << 8) | e[3]);
+            u4 handler = (u4)((e[4] << 8) | e[5]);
+            if (start >= end || end > m->code_length || handler >= m->code_length)
+                vm_fatal("VerifyError: tabela de exceções aponta para fora do código em %s.%s", cls->name, m->name);
+        }
+    }
+}
+
 /*
  * Carrega a superclasse e as interfaces, calcula o layout dos campos (os de
  * instância continuam a numeração da superclasse, então um campo herdado tem
- * a mesma posição em todas as subclasses) e prepara os métodos.
+ * a mesma posição em todas as subclasses; long e double ocupam duas posições)
+ * e prepara os métodos.
  */
 static void link_class(VM *vm, Class *cls)
 {
     ClassFile *cf = cls->cf;
 
-    if (cf->super_class == 0) {
-        if (strcmp(cls->name, "java/lang/Object") != 0)
-            vm_fatal("ClassFormatError: %s não tem superclasse", cls->name);
-    } else {
-        cls->super = class_load(vm, cp_class_name(cf, cf->super_class));
-        if (cls->super->state == CLASS_LOADED)
-            vm_fatal("ClassCircularityError: %s", cls->name);
-        if (cls->super->access & ACC_INTERFACE)
-            vm_fatal("IncompatibleClassChangeError: %s herda da interface %s", cls->name, cls->super->name);
-        if (cls->super->access & ACC_FINAL)
-            vm_fatal("VerifyError: %s herda da classe final %s", cls->name, cls->super->name);
-    }
+    if (cf->super_class != 0) cls->super = class_load(vm, cp_class_name(cf, cf->super_class));
 
     if (cf->interfaces_count > 0) {
         cls->interfaces = calloc(cf->interfaces_count, sizeof *cls->interfaces);
         if (!cls->interfaces) vm_fatal("OutOfMemoryError");
         cls->interfaces_count = cf->interfaces_count;
-        for (u2 i = 0; i < cf->interfaces_count; i++) {
+        for (u2 i = 0; i < cf->interfaces_count; i++)
             cls->interfaces[i] = class_load(vm, cp_class_name(cf, cf->interfaces[i]));
-            if (cls->interfaces[i]->state == CLASS_LOADED)
-                vm_fatal("ClassCircularityError: %s", cls->name);
-        }
     }
 
     /* Campos */
@@ -190,11 +250,17 @@ static void link_class(VM *vm, Class *cls)
         fld->descriptor = cp_utf8(cf, cf->fields[i].descriptor_index);
         fld->access = cf->fields[i].access_flags;
         fld->owner = cls;
-        fld->offset = (fld->access & ACC_STATIC) ? next_static++ : next_instance++;
+        u2 size = descriptor_is_wide(fld->descriptor) ? 2 : 1;
+        if (fld->access & ACC_STATIC) {
+            fld->offset = next_static;
+            next_static += size;
+        } else {
+            fld->offset = next_instance;
+            next_instance += size;
+        }
     }
     cls->instance_slots = next_instance;
-    cls->static_count = next_static;
-    cls->static_fields = calloc(next_static + 1u, sizeof(Slot));
+    cls->static_fields = calloc(next_static + 1u, sizeof(u4));
     if (!cls->static_fields) vm_fatal("OutOfMemoryError");
     for (u2 i = 0; i < cf->fields_count; i++) {
         if (!(cls->fields[i].access & ACC_STATIC)) continue;
@@ -215,16 +281,12 @@ static void link_class(VM *vm, Class *cls)
         m->access = mi->access_flags;
         m->owner = cls;
         if (!method_parse_descriptor(m))
-            vm_fatal("ClassFormatError: descritor inválido %s em %s.%s", m->descriptor, cls->name, m->name);
-        if (m->access & (ACC_ABSTRACT | ACC_NATIVE)) continue;  /* sem Code */
+            vm_fatal("descritor inválido %s em %s.%s", m->descriptor, cls->name, m->name);
         const attribute_info *code = find_attribute(cf, mi->attributes_count, mi->attributes, "Code");
-        if (!code) vm_fatal("ClassFormatError: %s.%s não tem o atributo Code", cls->name, m->name);
-        decode_code(cls, m, code);
+        if (code) decode_code(m, code);    /* métodos abstratos não têm Code */
     }
 
-    const attribute_info *src = find_attribute(cf, cf->attributes_count, cf->attributes, "SourceFile");
-    if (src && src->attribute_length == 2)
-        cls->source_file = cp_utf8(cf, (u2)((src->info[0] << 8) | src->info[1]));
+    verify_class(cls);
 
     cls->resolved = calloc(cf->constant_pool_count, sizeof *cls->resolved);
     if (!cls->resolved) vm_fatal("OutOfMemoryError");
@@ -247,6 +309,7 @@ static Class *load_from_file(VM *vm, const char *name)
     free(path);
     if (!cf) vm_fatal("NoClassDefFoundError: %s (%s)", name, err);
 
+    /* O arquivo X.class precisa conter a classe X. */
     if (strcmp(cp_class_name(cf, cf->this_class), name) != 0) {
         char actual[256];
         snprintf(actual, sizeof actual, "%s", cp_class_name(cf, cf->this_class));
@@ -273,7 +336,6 @@ Class *class_load(VM *vm, const char *name)
 {
     Class *cls = find_loaded(vm, name);
     if (cls) return cls;
-    if (name[0] == '[') vm_fatal("tentativa de carregar o tipo de array %s como classe", name);
 
     /* A biblioteca Java (java/...) é simulada em C (native.c). */
     if (strncmp(name, "java/", 5) == 0) {
@@ -312,7 +374,7 @@ int class_initialize(VM *vm, Class *cls)
             c->state = CLASS_INITIALIZED;
             continue;
         }
-        if (!frame_push(vm, clinit, FRAME_CLINIT, 0)) vm_fatal("StackOverflowError ao inicializar %s", c->name);
+        frame_push(vm, clinit, FRAME_CLINIT, 0);
         pushed = 1;
     }
     return !pushed;
@@ -366,32 +428,22 @@ int class_is_subclass(const Class *cls, const Class *target)
 /* Resolução do pool (com cache em cls->resolved)                         */
 /* ---------------------------------------------------------------------- */
 
-const char *resolve_class_name(Class *from, u2 idx)
+const char *resolve_class_name(const Class *from, u2 idx)
 {
-    const cp_info *e = cp_get(from->cf, idx, CONSTANT_Class);
-    if (!e) vm_fatal("VerifyError: #%u do pool de %s não é uma classe", idx, from->name);
-    return cp_utf8(from->cf, e->info.Class.name_index);
+    return cp_class_name(from->cf, idx);
 }
 
 Class *resolve_class(VM *vm, Class *from, u2 idx)
 {
-    const char *name = resolve_class_name(from, idx);
-    if (from->resolved[idx]) return from->resolved[idx];
-    Class *cls = class_load(vm, name);
-    from->resolved[idx] = cls;
-    return cls;
+    if (!from->resolved[idx]) from->resolved[idx] = class_load(vm, resolve_class_name(from, idx));
+    return from->resolved[idx];
 }
 
 /* Field/Method/InterfaceMethodref: nome da classe, do membro e o descritor. */
-static void ref_parts(const Class *from, u2 idx, int want_method,
-                      const char **cls, const char **name, const char **descriptor)
+static void ref_parts(const Class *from, u2 idx, const char **cls, const char **name, const char **descriptor)
 {
-    const cp_info *e = cp_get(from->cf, idx, 0);
-    int ok = e && (want_method ? (e->tag == CONSTANT_Methodref || e->tag == CONSTANT_InterfaceMethodref)
-                               : e->tag == CONSTANT_Fieldref);
-    const cp_info *nat = ok ? cp_get(from->cf, e->info.Ref.name_and_type_index, CONSTANT_NameAndType) : NULL;
-    if (!nat)
-        vm_fatal("VerifyError: #%u do pool de %s não é um %s", idx, from->name, want_method ? "Methodref" : "Fieldref");
+    const cp_info *e = &from->cf->constant_pool[idx];
+    const cp_info *nat = &from->cf->constant_pool[e->info.Ref.name_and_type_index];
     *cls = cp_class_name(from->cf, e->info.Ref.class_index);
     *name = cp_utf8(from->cf, nat->info.NameAndType.name_index);
     *descriptor = cp_utf8(from->cf, nat->info.NameAndType.descriptor_index);
@@ -399,9 +451,9 @@ static void ref_parts(const Class *from, u2 idx, int want_method,
 
 Field *resolve_field(VM *vm, Class *from, u2 idx)
 {
-    if (idx < from->cf->constant_pool_count && from->resolved[idx]) return from->resolved[idx];
+    if (from->resolved[idx]) return from->resolved[idx];
     const char *cls_name, *name, *descriptor;
-    ref_parts(from, idx, 0, &cls_name, &name, &descriptor);
+    ref_parts(from, idx, &cls_name, &name, &descriptor);
     Field *fld = class_find_field(class_load(vm, cls_name), name, descriptor);
     if (!fld) vm_fatal("NoSuchFieldError: %s.%s %s", cls_name, name, descriptor);
     from->resolved[idx] = fld;
@@ -410,10 +462,10 @@ Field *resolve_field(VM *vm, Class *from, u2 idx)
 
 Method *resolve_method(VM *vm, Class *from, u2 idx)
 {
-    if (idx < from->cf->constant_pool_count && from->resolved[idx]) return from->resolved[idx];
+    if (from->resolved[idx]) return from->resolved[idx];
     const char *cls_name, *name, *descriptor;
-    ref_parts(from, idx, 1, &cls_name, &name, &descriptor);
-    /* Métodos chamados em arrays (ex.: hashCode) são os de java/lang/Object. */
+    ref_parts(from, idx, &cls_name, &name, &descriptor);
+    /* Métodos chamados em arrays (ex.: clone) são os de java/lang/Object. */
     const Class *cls = class_load(vm, cls_name[0] == '[' ? "java/lang/Object" : cls_name);
     Method *m = class_find_method(cls, name, descriptor);
     if (!m) vm_fatal("NoSuchMethodError: %s.%s%s", cls_name, name, descriptor);
@@ -425,31 +477,25 @@ Method *resolve_method(VM *vm, Class *from, u2 idx)
 /* getstatic / putstatic                                                  */
 /* ---------------------------------------------------------------------- */
 
-static Field *static_field(VM *vm, Frame *f)
-{
-    Field *fld = resolve_field(vm, f->method->owner, code_u2(f, 1));
-    if (!(fld->access & ACC_STATIC))
-        vm_fatal("IncompatibleClassChangeError: %s.%s não é estático", fld->owner->name, fld->name);
-    return fld;
-}
-
 HANDLER(op_getstatic)
 {
     (void)op;
-    Field *fld = static_field(vm, f);
+    const Field *fld = resolve_field(vm, f->method->owner, code_u2(f, 1));
     if (!class_initialize(vm, fld->owner)) return;   /* reexecuta depois do <clinit> */
-    push(f, fld->owner->static_fields[fld->offset]);
-    if (descriptor_is_wide(fld->descriptor)) push(f, (Slot){0});
+    const u4 *slot = &fld->owner->static_fields[fld->offset];
+    push(f, slot[0]);
+    if (descriptor_is_wide(fld->descriptor)) push(f, slot[1]);
     f->pc += 3;
 }
 
 HANDLER(op_putstatic)
 {
     (void)op;
-    Field *fld = static_field(vm, f);
+    const Field *fld = resolve_field(vm, f->method->owner, code_u2(f, 1));
     if (!class_initialize(vm, fld->owner)) return;
-    if (descriptor_is_wide(fld->descriptor)) pop(f);
-    fld->owner->static_fields[fld->offset] = pop(f);
+    u4 *slot = &fld->owner->static_fields[fld->offset];
+    if (descriptor_is_wide(fld->descriptor)) slot[1] = pop(f);
+    slot[0] = pop(f);
     f->pc += 3;
 }
 

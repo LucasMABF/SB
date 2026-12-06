@@ -85,40 +85,40 @@ buscar `[1] main`.
 ## 2:10–2:50 · Objetos e arrays (Antonio Coelho)
 
 ```sh
-./jvm run tests/classes/TesteArrays.class
+./jvm run examples/vetor_8.class | head -8
+./jvm run examples/multi.class
 ```
 
 > "Objetos e arrays ficam no heap, com um cabeçalho comum que diz a classe e o
-> tipo. Aqui temos arrays de todos os tipos primitivos, uma matriz criada com
-> multianewarray e uma matriz triangular, com linhas de tamanhos diferentes.
-> Acessar fora dos limites lança ArrayIndexOutOfBoundsException, como no
-> Java."
+> tipo. Cada elemento do array ocupa o tamanho do tipo. A referência guardada
+> na pilha não é um ponteiro: é um índice de 32 bits numa tabela que guarda o
+> ponteiro de cada objeto, então ela cabe num slot em qualquer máquina. O
+> multi cria uma matriz de String com multianewarray."
 
 ## 2:50–3:15 · Carga das classes e `<clinit>` (Lucas Mendes)
 
 ```sh
-./jvm run tests/classes/TesteObjetos.class | head -12
+./jvm run examples/Belote.class | head -12
 ```
 
-> "As classes são carregadas sob demanda, na primeira vez que são usadas. O
-> bloco static roda antes: 'inicializando TesteObjetos.contador' aparece antes
-> do main, e 'clinit de Base' só aparece quando a classe é usada. Herança,
-> interfaces e métodos sobrescritos funcionam: cada animal responde com o
-> próprio som."
+> "As classes são carregadas sob demanda, na primeira vez que são usadas: o
+> Belote carrega Carta e Jogador do mesmo diretório. Antes do primeiro uso, o
+> <clinit> de cada classe roda, e a superclasse é inicializada primeiro."
 
 ## 3:15–3:55 · Chamadas e exceções (Leonardo Mileo)
 
 ```sh
-./jvm run tests/classes/TesteExcecoes.class | head -8
-./jvm run tests/classes/TesteNaoTratada.class
-echo $?
+./jvm run examples/method_test.class
+./jvm run examples/interface_test.class
 ```
 
 > "Cada chamada de método cria um frame, com as variáveis locais e a pilha de
-> operandos. As exceções procuram um handler na tabela de exceções do método e
-> desempilham frames até achar um; o finally também funciona. Quando nenhum
-> método trata a exceção, a JVM imprime o mesmo stack trace da JVM do Java, com
-> o arquivo e a linha de cada chamada, e sai com código 1."
+> operandos, que guardam valores de 32 bits; long e double ocupam dois. O
+> invokevirtual e o invokeinterface escolhem o método pela classe real do
+> objeto. O athrow procura um handler na tabela de exceções e desempilha
+> frames até achar um. Uma exceção sem tratamento, ou gerada pela própria JVM,
+> como a divisão por zero, é impressa como na JVM do Java e encerra com
+> código 1."
 
 ## 3:55–4:25 · Testes contra a JVM do Java (Daniel Morais)
 
@@ -126,10 +126,9 @@ echo $?
 make test-jvm
 ```
 
-> "O make test-jvm executa 22 programas, os exemplos da disciplina e as nossas
-> classes de teste, e compara a saída com a da JVM do Java: todos iguais.
-> Também testamos milhares de .class corrompidos: a JVM encerra com uma
-> mensagem de erro, sem acessar memória inválida."
+> "O make test-jvm executa os 14 exemplos da disciplina que têm main e a nossa
+> classe de teste do wide, e compara a saída com a da JVM do Java: todos
+> iguais."
 
 ## 4:25–5:00 · Instruções não implementadas e encerramento (Gabriel Pinto)
 
