@@ -191,10 +191,31 @@ make clean
 
 ## Entrega
 
+Wiki do projeto (Doxygen), com o diagrama de comunicação entre os módulos:
+https://lucasmabf.github.io/SB/. As páginas ficam em `docs/wiki/` e são
+publicadas pelo GitHub Actions (`.github/workflows/wiki.yml`) a cada push na
+`main`. Para gerar localmente:
+
+```sh
+make docs       # build/docs/html/index.html (precisa do Doxygen)
+```
+
+JVM:
+
+- `docs/wiki/arquitetura.md`: módulos e diagrama de comunicação.
+- `docs/ATIVIDADES_JVM.md`: atividades de cada membro.
+- `docs/AVALIACOES.md`: tabela das notas que cada membro dá aos demais.
+- `docs/ROTEIRO_VIDEO_JVM.md`: roteiro do vídeo de 5 minutos.
+- `make entrega GRUPO=N VIDEO=video.mp4`: monta em `entrega/` os dois zips,
+  `GrupoN_JVM_codigo.zip` e `GrupoN_JVM_video_avaliacoes.zip`, conferindo se
+  a tabela de notas está completa.
+
+Entregas anteriores:
+
 - `Leitor-Exibidor_SB_logo.pdf`: slides com exemplos das seções exibidas pelo leitor-exibidor.
 - `docs/PROJETO_JVM.md` e `docs/slides_projeto.pdf`: projeto lógico da JVM.
-- `docs/ATIVIDADES.md`: resumo das atividades de cada membro.
-- `docs/ROTEIRO_VIDEO.md`: roteiro do vídeo de 5 minutos.
+- `docs/ATIVIDADES.md`: resumo das atividades de cada membro (leitor-exibidor).
+- `docs/ROTEIRO_VIDEO.md`: roteiro do vídeo de 5 minutos (leitor-exibidor).
 
 ## Estrutura
 

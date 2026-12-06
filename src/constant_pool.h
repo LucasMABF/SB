@@ -33,7 +33,7 @@ double  cp_double_value(const cp_info *e);
  * o valor que o jclasslib mostra entre < >. Exemplos:
  *   Class        -> java/lang/Object
  *   Methodref    -> java/io/PrintStream.println : (I)V
- *   NameAndType  -> <init> : ()V
+ *   NameAndType  -> `<init> : ()V`
  *   String       -> "Ola mundo\n"   (caracteres de controle viram escapes)
  *   Integer      -> 42
  */

@@ -1,0 +1,30 @@
+# Wiki do projeto, gerada pelo Doxygen: make docs (ou doxygen Doxyfile).
+# Saída: build/docs/html/index.html. Só as opções diferentes do padrão.
+
+PROJECT_NAME           = "JVM em C"
+PROJECT_BRIEF          = "Leitor-exibidor e interpretador de .class (Software Básico, UnB)"
+OUTPUT_DIRECTORY       = build/docs
+OUTPUT_LANGUAGE        = Brazilian
+
+# Código em C: lista structs e funções como em C, inclusive as static.
+OPTIMIZE_OUTPUT_FOR_C  = YES
+EXTRACT_ALL            = YES
+EXTRACT_STATIC         = YES
+FULL_PATH_NAMES        = NO
+SOURCE_BROWSER         = YES
+
+# Páginas da wiki (Markdown) e o código.
+INPUT                  = docs/wiki/inicio.md \
+                         docs/wiki/arquitetura.md \
+                         docs/ATIVIDADES_JVM.md \
+                         src
+FILE_PATTERNS          = *.c *.h *.md
+USE_MDFILE_AS_MAINPAGE = docs/wiki/inicio.md
+# O diagrama (docs/wiki/img) é copiado para build/docs/html/img pelo make docs.
+
+GENERATE_TREEVIEW      = YES
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO
+QUIET                  = YES
+WARN_IF_UNDOCUMENTED   = NO
+WARN_IF_INCOMPLETE_DOC = NO

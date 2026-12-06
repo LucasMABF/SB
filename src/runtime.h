@@ -7,7 +7,7 @@
  * Divisão dos módulos:
  *   interpreter.c  laço principal e instruções básicas
  *   heap.c         alocação, objetos e arrays
- *   method_area.c  carga de classes, <clinit> e resolução do pool
+ *   method_area.c  carga de classes, `<clinit>` e resolução do pool
  *   frames.c       frames, chamadas, retorno e exceções
  *   native.c       biblioteca Java simulada em C
  *   vm.c           criação, execução do main e encerramento da VM
@@ -282,9 +282,9 @@ Class  *class_load(VM *vm, const char *name);
 /** Registra uma classe na área de métodos (usado também pela biblioteca simulada). */
 void    class_register(VM *vm, Class *cls);
 /**
- * Garante que a classe foi inicializada. Se for preciso rodar algum <clinit>,
+ * Garante que a classe foi inicializada. Se for preciso rodar algum `<clinit>`,
  * empilha os frames e devolve 0: a instrução atual deve retornar sem avançar
- * o pc, para ser reexecutada depois do <clinit>. Devolve 1 se já pode seguir.
+ * o pc, para ser reexecutada depois do `<clinit>`. Devolve 1 se já pode seguir.
  */
 int     class_initialize(VM *vm, Class *cls);
 Class  *resolve_class(VM *vm, Class *from, u2 idx);

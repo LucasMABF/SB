@@ -2,7 +2,7 @@
  * @file method_area.c
  * @brief Área de métodos: carga das classes sob demanda, ligação (superclasse,
  *        layout dos campos, Code decodificado uma vez), inicialização
- *        (<clinit>) e resolução das referências do pool, guardada em cache.
+ *        (`<clinit>`) e resolução das referências do pool, guardada em cache.
  *        Também as instruções getstatic e putstatic.
  */
 #include "handlers.h"

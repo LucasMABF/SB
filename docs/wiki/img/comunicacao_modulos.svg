@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 790" width="1240" height="790" font-family="Arial, Helvetica, sans-serif">
+  <title>Diagrama de comunicação entre os módulos da JVM</title>
+  <defs>
+    <marker id="seta-run" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#2458D3"/>
+    </marker>
+    <marker id="seta-view" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="9" markerHeight="9" orient="auto">
+      <path d="M0,0 L10,5 L0,10 z" fill="#0F766E"/>
+    </marker>
+    <style>
+      .box { fill: #FFFFFF; stroke: #12284C; stroke-width: 1.6; }
+      .box-view { fill: #F0FAF8; stroke: #0F766E; stroke-width: 1.6; }
+      .box-main { fill: #0A2145; stroke: #0A2145; }
+      .titulo { font-size: 17px; font-weight: 700; fill: #12284C; text-anchor: middle; }
+      .arq { font-family: 'Courier New', monospace; font-size: 13px; fill: #4A5568; text-anchor: middle; }
+      .run { stroke: #2458D3; stroke-width: 1.8; fill: none; marker-end: url(#seta-run); }
+      .view { stroke: #0F766E; stroke-width: 1.8; fill: none; marker-end: url(#seta-view); }
+      .msg { font-family: 'Courier New', monospace; font-size: 12px; fill: #1E3A8A; }
+      .msg-view { font-family: 'Courier New', monospace; font-size: 12px; fill: #0F766E; }
+      .leg { font-size: 13px; fill: #4A5568; }
+    </style>
+  </defs>
+
+  <rect x="0" y="0" width="1240" height="790" fill="#FBFCFE"/>
+
+  <!-- Ligações (seta: quem chama -> quem é chamado) -->
+  <!-- ./jvm view -->
+  <line class="view" x1="485" y1="70" x2="327" y2="70"/>
+  <text class="msg-view" x="406" y="58" text-anchor="middle">V2: print_class(cf)</text>
+  <line class="view" x1="520" y1="113" x2="302" y2="221"/>
+  <text class="msg-view" x="425" y="150" text-anchor="end">V1: classfile_load(path)</text>
+
+  <!-- ./jvm run -->
+  <line class="run" x1="620" y1="113" x2="620" y2="220"/>
+  <text class="msg" x="632" y="172">1: vm_run(path, args)</text>
+
+  <line class="run" x1="520" y1="308" x2="302" y2="416"/>
+  <text class="msg" x="452" y="352">2: class_load(nome)</text>
+  <text class="msg" x="452" y="368">4: class_initialize()</text>
+  <text class="msg" x="452" y="384">6: classes_free_all()</text>
+
+  <line class="run" x1="190" y1="417" x2="190" y2="310"/>
+  <text class="msg" x="202" y="368">2.1: classfile_load()</text>
+
+  <line class="run" x1="755" y1="290" x2="958" y2="416"/>
+  <text class="msg" x="872" y="340">3: frame_push(main)</text>
+
+  <line class="run" x1="620" y1="308" x2="620" y2="415"/>
+  <text class="msg" x="632" y="368">5: interp_run()</text>
+
+  <line class="run" x1="620" y1="503" x2="620" y2="610"/>
+  <text class="msg" x="632" y="540">5.1: new, newarray,</text>
+  <text class="msg" x="632" y="556">getfield, xaload…</text>
+
+  <line class="run" x1="485" y1="460" x2="327" y2="460"/>
+  <text class="msg" x="406" y="434" text-anchor="middle">5.2: getstatic,</text>
+  <text class="msg" x="406" y="449" text-anchor="middle">putstatic</text>
+
+  <line class="run" x1="755" y1="460" x2="913" y2="460"/>
+  <text class="msg" x="835" y="434" text-anchor="middle">5.3: invoke*,</text>
+  <text class="msg" x="835" y="449" text-anchor="middle">return, athrow</text>
+
+  <polyline class="run" points="915,490 800,490 800,585 250,585 250,505"/>
+  <text class="msg" x="262" y="577">5.3.1: resolve_method()</text>
+  <text class="msg" x="262" y="601">4.1: frame_push(&lt;clinit&gt;) →</text>
+
+  <line class="run" x1="1050" y1="503" x2="1050" y2="610"/>
+  <text class="msg" x="1038" y="546" text-anchor="end">5.3.2: métodos java/*</text>
+  <text class="msg" x="1038" y="562" text-anchor="end">(println, append…)</text>
+
+  <line class="run" x1="915" y1="655" x2="757" y2="655"/>
+  <text class="msg" x="835" y="630" text-anchor="middle">5.3.3: string_new(),</text>
+  <text class="msg" x="835" y="645" text-anchor="middle">heap_new_array()</text>
+
+  <polyline class="run" points="150,503 150,750 1050,750 1050,700"/>
+  <text class="msg" x="600" y="742" text-anchor="middle">2.2: native_define_class(java/*)</text>
+
+  <!-- Módulos -->
+  <rect class="box-main" x="485" y="27" width="270" height="86" rx="8"/>
+  <text class="titulo" x="620" y="62" style="fill:#DBE8FB">Ponto de entrada</text>
+  <text class="arq" x="620" y="86" style="fill:#B8C8E4">main.c</text>
+
+  <rect class="box-view" x="55" y="27" width="270" height="86" rx="8"/>
+  <text class="titulo" x="190" y="54">Exibidor</text>
+  <text class="arq" x="190" y="76">printer.c · attributes.c</text>
+  <text class="arq" x="190" y="94">bytecode.c · access_flags.c</text>
+
+  <rect class="box-view" x="55" y="222" width="270" height="86" rx="8"/>
+  <text class="titulo" x="190" y="249">Leitor do .class</text>
+  <text class="arq" x="190" y="271">classfile.c · reader.c</text>
+  <text class="arq" x="190" y="289">constant_pool.c</text>
+
+  <rect class="box" x="485" y="222" width="270" height="86" rx="8"/>
+  <text class="titulo" x="620" y="257">VM</text>
+  <text class="arq" x="620" y="281">vm.c</text>
+
+  <rect class="box" x="55" y="417" width="270" height="86" rx="8"/>
+  <text class="titulo" x="190" y="452">Área de métodos</text>
+  <text class="arq" x="190" y="476">method_area.c</text>
+
+  <rect class="box" x="485" y="417" width="270" height="86" rx="8"/>
+  <text class="titulo" x="620" y="452">Interpretador</text>
+  <text class="arq" x="620" y="476">interpreter.c · opcodes.c</text>
+
+  <rect class="box" x="915" y="417" width="270" height="86" rx="8"/>
+  <text class="titulo" x="1050" y="452">Frames e exceções</text>
+  <text class="arq" x="1050" y="476">frames.c</text>
+
+  <rect class="box" x="485" y="612" width="270" height="86" rx="8"/>
+  <text class="titulo" x="620" y="647">Heap</text>
+  <text class="arq" x="620" y="671">heap.c</text>
+
+  <rect class="box" x="915" y="612" width="270" height="86" rx="8"/>
+  <text class="titulo" x="1050" y="647">Biblioteca simulada</text>
+  <text class="arq" x="1050" y="671">native.c</text>
+
+  <!-- Legenda -->
+  <rect x="830" y="24" width="380" height="196" rx="8" fill="#FFFFFF" stroke="#D5DEEE" stroke-width="1.4"/>
+  <text x="850" y="50" style="font-size:15px; font-weight:700; fill:#12284C">Legenda</text>
+  <line class="view" x1="850" y1="74" x2="900" y2="74"/>
+  <text class="leg" x="912" y="79">./jvm view: leitor-exibidor (V1, V2)</text>
+  <line class="run" x1="850" y1="100" x2="900" y2="100"/>
+  <text class="leg" x="912" y="105">./jvm run: interpretador (1 a 6)</text>
+  <text class="leg" x="850" y="132">Seta: do módulo que chama para o chamado.</text>
+  <text class="leg" x="850" y="152">5.x: handlers chamados pela tabela de opcodes.</text>
+  <text class="leg" x="850" y="172">6: no fim, vm.c também libera o heap.</text>
+  <text class="leg" x="850" y="192">Erro em qualquer módulo: vm_fatal() em vm.c</text>
+  <text class="leg" x="850" y="210">volta a vm_run por longjmp.</text>
+</svg>
