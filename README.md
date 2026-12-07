@@ -193,9 +193,10 @@ JVM:
 - `docs/ATIVIDADES_JVM.md`: atividades de cada membro.
 - `docs/AVALIACOES.md`: tabela das notas que cada membro dá aos demais.
 - `docs/ROTEIRO_VIDEO_JVM.md`: roteiro do vídeo de 5 minutos.
-- `make entrega GRUPO=N VIDEO=video.mp4`: monta em `entrega/` os dois zips,
-  `GrupoN_JVM_codigo.zip` e `GrupoN_JVM_video_avaliacoes.zip`, conferindo se
-  a tabela de notas está completa.
+- `make entrega GRUPO=N VIDEO=video.mp4`: monta `entrega/GrupoN_JVM.zip` com
+  os fontes (`src/` e o `Makefile`), o vídeo e três arquivos de texto: o link
+  da wiki, as atividades e as notas (com as médias), conferindo se a tabela de
+  notas está completa.
 
 Entregas anteriores:
 

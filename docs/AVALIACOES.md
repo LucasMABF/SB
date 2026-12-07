@@ -10,16 +10,8 @@ tabela está completa e calcula as médias.
 
 | Avaliador \ Avaliado | Antonio Coelho | Daniel Morais | Gabriel Pinto | Leonardo Mileo | Lucas Mendes |
 |---|---|---|---|---|---|
-| Antonio Coelho (241038100) | — |  |  |  |  |
-| Daniel Morais (242042396) |  | — |  |  |  |
-| Gabriel Pinto (241002331) |  |  | — |  |  |
-| Leonardo Mileo (241032690) |  |  |  | — |  |
-| Lucas Mendes (241020750) |  |  |  |  | — |
-
-## Comentários (opcional)
-
-- Antonio Coelho:
-- Daniel Morais:
-- Gabriel Pinto:
-- Leonardo Mileo:
-- Lucas Mendes:
+| Antonio Coelho (241038100) | — | 10 | 10 | 10 | 10 |
+| Daniel Morais (242042396) | 10 | — | 10 | 10 | 10 |
+| Gabriel Pinto (241002331) | 10 | 10 | — | 10 | 10 |
+| Leonardo Mileo (241032690) | 10 | 10 | 10 | — | 10 |
+| Lucas Mendes (241020750) | 10 | 10 | 10 | 10 | — |
