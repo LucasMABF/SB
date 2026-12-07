@@ -67,15 +67,18 @@ erro fatal.
 
 Os programas devem ser compilados com `javac --release 8`.
 
-## Testes
+## Testes e analisadores
 
 ```sh
 make test       # test-view (exibidor) e test-jvm (interpretador)
 make test-jvm   # roda 15 programas e compara com a saída da JVM do Java
-make cppcheck   # análise estática
+make asan       # recompila com AddressSanitizer/UBSan
+make cppcheck   # análise estática (falha se houver qualquer aviso)
+make fuzz       # fuzzing com libFuzzer por 60 s (precisa do clang)
 ```
 
 O gabarito do `test-jvm` está em `tests/esperado/`, gerado com a JVM do Java.
+Esses alvos usam comandos do Linux: no Windows, rode-os no Git Bash ou no WSL.
 
 ## Instruções não implementadas
 

@@ -7,3 +7,5 @@ leitor-exibidor.exe
 *.o
 *.d
 entrega/
+# O vídeo vai só no zip da entrega, não no repositório.
+*.mp4

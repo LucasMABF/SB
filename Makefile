@@ -11,7 +11,7 @@ endif
 SRCS := $(wildcard src/*.c)
 HDRS := $(wildcard src/*.h)
 
-.PHONY: all clean test test-view test-jvm asan cppcheck fuzz docs entrega
+.PHONY: all clean test test-view test-jvm asan cppcheck fuzz
 
 all: $(TARGET)
 
@@ -70,26 +70,9 @@ fuzz: $(FUZZ_BIN)
 	$(FUZZ_BIN) -max_total_time=$(FUZZ_TIME) -max_len=16384 \
 	            -artifact_prefix=build/fuzz/ build/fuzz/corpus
 
-# ---------------------------------------------------------------------------
-# Entrega
-# ---------------------------------------------------------------------------
-
-# Wiki do projeto (Doxygen): build/docs/html/index.html.
-docs:
-	mkdir -p build/docs
-	doxygen Doxyfile
-	cp -r docs/wiki/img build/docs/html/
-
-# Zips da entrega em entrega/. Ex.: make entrega GRUPO=3 VIDEO=video.mp4
-ifeq ($(OS),Windows_NT)
-PYTHON ?= python
-else
-PYTHON ?= python3
-endif
-
-entrega:
-	$(PYTHON) scripts/empacotar.py --grupo "$(GRUPO)" $(if $(VIDEO),--video "$(VIDEO)")
-
 # No Prompt de Comando ou no PowerShell do Windows, apague com: del jvm.exe
 clean:
 	rm -rf build $(TARGET) out
+
+# make docs (wiki) e make entrega (zip), só no repositório: entrega.mk não vai no zip.
+-include entrega.mk

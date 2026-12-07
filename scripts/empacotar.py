@@ -1,6 +1,9 @@
 """Monta a entrega da JVM em um zip, entrega/Grupo<N>_JVM.zip, com:
 
-  codigo/            os fontes (src/) e o Makefile
+  codigo/            os fontes (src/), o Makefile e o necessário para os alvos
+                     de teste e análise: fuzz/ (harness do libFuzzer), os
+                     scripts de teste, examples/ e tests/. Como compilar e
+                     rodar está na wiki.
   Grupo<N>_JVM_video.<ext>   o vídeo
   wiki.txt           o link da wiki do projeto
   atividades.txt     as atividades de cada membro (de docs/ATIVIDADES_JVM.md)
@@ -12,6 +15,7 @@ Uso (na raiz do repositório):
   make entrega GRUPO=3 VIDEO=video.mp4
 """
 import argparse
+import glob
 import os
 import re
 import sys
@@ -110,8 +114,14 @@ def main():
         erro("vídeo não encontrado: " + a.video)
 
     pasta = "Grupo%s_JVM" % grupo
-    fontes = ["Makefile"] + sorted("src/" + n for n in os.listdir(os.path.join(RAIZ, "src"))
-                                   if n.endswith((".c", ".h")))
+    # make, make test, make cppcheck e make fuzz funcionam com estes arquivos.
+    padroes = ["Makefile", "src/*.c", "src/*.h", "fuzz/*.c", "scripts/run_examples.sh",
+               "scripts/run_jvm_tests.sh", "examples/*.class", "tests/classes/*.class",
+               "tests/java/*.java", "tests/esperado/*"]
+    fontes = []
+    for p in padroes:
+        fontes += sorted(os.path.relpath(f, RAIZ).replace(os.sep, "/")
+                         for f in glob.glob(os.path.join(RAIZ, p)))
     with open(os.path.join(RAIZ, "docs", "ATIVIDADES_JVM.md"), encoding="utf-8") as fh:
         atividades = markdown_txt(fh.read())
     avaliacoes = avaliacoes_txt(os.path.join(RAIZ, "docs", "AVALIACOES.md"))

@@ -205,9 +205,11 @@ JVM:
 - `docs/AVALIACOES.md`: tabela das notas que cada membro dá aos demais.
 - `docs/ROTEIRO_VIDEO_JVM.md`: roteiro do vídeo de 5 minutos.
 - `make entrega GRUPO=N VIDEO=video.mp4`: monta `entrega/GrupoN_JVM.zip` com
-  os fontes (`src/` e o `Makefile`), o vídeo e três arquivos de texto: o link
-  da wiki, as atividades e as notas (com as médias), conferindo se a tabela de
-  notas está completa.
+  o código (os fontes, o `Makefile` e o necessário para `make test`,
+  `make cppcheck` e `make fuzz`: `fuzz/`, os scripts de teste, `examples/` e
+  `tests/`), o vídeo e três arquivos de texto: o link da wiki, as atividades e
+  as notas (com as médias), conferindo se a tabela de notas está completa.
+  `make docs` e `make entrega` ficam em `entrega.mk`, que não vai no zip.
 
 Entregas anteriores:
 
