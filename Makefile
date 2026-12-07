@@ -9,21 +9,19 @@ TARGET  := $(TARGET).exe
 endif
 
 SRCS := $(wildcard src/*.c)
-OBJS := $(SRCS:src/%.c=build/%.o)
-DEPS := $(OBJS:.o=.d)
+HDRS := $(wildcard src/*.h)
 
 .PHONY: all clean test test-view test-jvm asan cppcheck fuzz docs entrega
 
 all: $(TARGET)
 
-$(TARGET): $(OBJS)
-	$(CC) $(CFLAGS) $^ -o $@ $(LDLIBS)
+# Um único comando do gcc, sem pastas intermediárias: funciona igual no
+# Linux e no Windows (mingw32-make no Prompt de Comando, PowerShell ou Git Bash).
+$(TARGET): $(SRCS) $(HDRS)
+	$(CC) $(CFLAGS) $(SRCS) -o $@ $(LDLIBS)
 
-build/%.o: src/%.c | build
-	$(CC) $(CFLAGS) -MMD -MP -c $< -o $@
-
-build:
-	mkdir -p build
+# Os alvos abaixo são ferramentas de desenvolvimento e usam comandos do Linux
+# (sh, rm, cp): no Windows, rode-os no Git Bash ou no WSL.
 
 # Testa os dois modos: o exibidor e a execução (comparada com a JVM do Java).
 test: test-view test-jvm
@@ -92,7 +90,6 @@ endif
 entrega:
 	$(PYTHON) scripts/empacotar.py --grupo "$(GRUPO)" $(if $(VIDEO),--video "$(VIDEO)")
 
+# No Prompt de Comando ou no PowerShell do Windows, apague com: del jvm.exe
 clean:
 	rm -rf build $(TARGET) out
-
--include $(DEPS)

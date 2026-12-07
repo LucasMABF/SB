@@ -30,8 +30,19 @@ Sem o Make (qualquer sistema com GCC):
 gcc -std=c99 -Wall -Wextra -pedantic -O2 -g src/*.c -o jvm -lm
 ```
 
-No Windows (MinGW), o mesmo comando gera `jvm.exe`; com o Make do MinGW, use
-`mingw32-make`.
+No Windows, com o MinGW (GCC para Windows) instalado, o mesmo vale no Prompt
+de Comando, no PowerShell ou no Git Bash, sem precisar do WSL. O Make do MinGW
+se chama `mingw32-make` e o executável é `jvm.exe`:
+
+```bat
+mingw32-make
+jvm.exe run examples\Belote.class
+jvm.exe view examples\Belote.class
+```
+
+No PowerShell, use `.\jvm.exe`. Para apagar o executável: `del jvm.exe`. Os
+demais alvos do Make (testes e analisadores) usam comandos do Linux e precisam
+do Git Bash ou do WSL.
 
 ## Execução
 

@@ -38,8 +38,14 @@ Sem o Make, um único comando:
 gcc -std=c99 -Wall -Wextra -pedantic -O2 -g src/*.c -o jvm -lm
 ```
 
-O código compila sem nenhum warning com essas opções. No Windows o executável
-é `jvm.exe`.
+O código compila sem nenhum warning com essas opções. No Windows, com o MinGW
+instalado, o `mingw32-make` funciona no Prompt de Comando, no PowerShell ou no
+Git Bash, sem precisar do WSL, e gera `jvm.exe`:
+
+```bat
+mingw32-make
+jvm.exe run examples\Belote.class
+```
 
 ## Como rodar
 

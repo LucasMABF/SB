@@ -1,0 +1,9 @@
+# No Windows, o Git troca o fim de linha dos arquivos de texto por CRLF. Os
+# gabaritos dos testes e os scripts precisam continuar com LF: os scripts .sh
+# quebram com CRLF e a comparação das saídas daria diferenças falsas.
+tests/esperado/* text eol=lf
+*.sh             text eol=lf
+
+*.class binary
+*.pdf   binary
+*.png   binary
