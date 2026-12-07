@@ -1,7 +1,6 @@
 # Atividades de cada membro na JVM
 
 JVM (leitor-exibidor e interpretador de arquivos .class), Software Básico (UnB).
-Repositório: https://github.com/LucasMABF/SB
 
 A divisão seguiu as partes a) a f) do projeto lógico (`docs/PROJETO_JVM.md`),
 agrupadas por funcionalidade: cada membro ficou com um conjunto de

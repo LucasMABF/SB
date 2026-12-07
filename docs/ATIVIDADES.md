@@ -1,7 +1,6 @@
 # Resumo das atividades por membro
 
 Leitor-exibidor de arquivos .class — Software Básico (UnB).
-Repositório: https://github.com/LucasMABF/SB
 
 | Membro | Matrícula | Responsabilidade |
 |---|---|---|

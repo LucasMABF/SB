@@ -16,8 +16,6 @@ arquivos `.class` do Java 8 e tem dois modos, sobre o mesmo parser:
 | Leonardo Mileo | 241032690 |
 | Lucas Mendes | 241020750 |
 
-Repositório: https://github.com/LucasMABF/SB
-
 ## Páginas desta wiki
 
 - [Arquitetura e diagrama de comunicação entre os módulos](arquitetura.md)

@@ -1,175 +1,98 @@
-# Roteiro do vídeo da JVM (5 minutos)
+# Roteiro do vídeo da JVM (até 5 minutos)
 
-JVM (leitor-exibidor e interpretador de .class), Software Básico (UnB).
+O professor pede três coisas: **como compilar**, **como rodar a JVM como
+leitor e como interpretador** e **quais instruções não foram implementadas**.
+O roteiro tem cerca de 3 minutos e meio, para sobrar folga. Cada membro
+apresenta um bloco.
 
-O vídeo tem que mostrar: **como compilar**, **como rodar a JVM com as funções
-de leitor e de interpretador** e **quais instruções não foram implementadas**.
-Cada membro apresenta um bloco, de preferência ligado à parte que fez. Os
-tempos somam 5:00; ensaiem com cronômetro.
-
-Antes de gravar:
-
-- Terminal com fonte grande (16 pt ou mais) e janela larga (cerca de 120
-  colunas).
-- Começar com `make clean`, para a compilação aparecer do zero.
-- No Windows, use o Git Bash, para os comandos ficarem iguais aos daqui; troque
-  `make` por `mingw32-make`.
-- Deixe pronto o `Lambda.class` do último bloco (código no fim deste roteiro).
-- Os slides da apresentação da JVM podem aparecer nas transições, mas o vídeo
-  é principalmente o terminal.
+Antes de gravar: terminal com fonte grande, janela larga e os comandos prontos
+para copiar.
 
 | Tempo | Bloco | Quem |
 |---|---|---|
 | 0:00–0:20 | Abertura | Lucas Mendes |
-| 0:20–0:55 | Como compilar | Lucas Mendes |
-| 0:55–1:30 | Rodar como leitor-exibidor (`view`) | Daniel Morais |
-| 1:30–2:10 | Rodar como interpretador (`run`) e o laço principal | Gabriel Pinto |
-| 2:10–2:50 | Objetos e arrays | Antonio Coelho |
-| 2:50–3:15 | Carga das classes e `<clinit>` | Lucas Mendes |
-| 3:15–3:55 | Chamadas e exceções | Leonardo Mileo |
-| 3:55–4:25 | Testes contra a JVM do Java | Daniel Morais |
-| 4:25–5:00 | Instruções não implementadas e encerramento | Gabriel Pinto |
+| 0:20–1:00 | Como compilar | Lucas Mendes |
+| 1:00–1:45 | Rodar como leitor-exibidor | Daniel Morais |
+| 1:45–2:25 | Rodar como interpretador | Gabriel Pinto |
+| 2:25–2:55 | Programa com várias classes | Antonio Coelho |
+| 2:55–3:35 | Instruções não implementadas e encerramento | Leonardo Mileo |
 
 ---
 
-## 0:00–0:20 · Abertura (Lucas Mendes)
+## 0:00–0:20 · Abertura (Lucas)
 
 > "Somos o grupo [número]: Antonio Coelho, Daniel Morais, Gabriel Pinto,
-> Leonardo Mileo e Lucas Mendes. Implementamos em C99 uma JVM que lê arquivos
-> .class do Java 8. Ela tem dois modos: o leitor-exibidor, que mostra as
-> estruturas do arquivo, e o interpretador, que executa o main."
+> Leonardo Mileo e Lucas Mendes. Fizemos em C uma JVM com duas funções: o
+> leitor-exibidor, que mostra o conteúdo de um arquivo .class, e o
+> interpretador, que executa o programa."
 
-## 0:20–0:55 · Como compilar (Lucas Mendes)
+## 0:20–1:00 · Como compilar (Lucas)
 
 ```sh
 make clean
 make
 ```
 
-> "A única dependência é o GCC; usamos só a biblioteca matemática do C. O
-> Makefile compila com -std=c99, -Wall, -Wextra e -pedantic, sem nenhum
-> warning, e gera o executável jvm. Sem o Make, é um único comando:"
+> "Para compilar, basta o GCC e o Make. O make gera o executável jvm. As
+> opções de compilação são -std=c99, -Wall, -Wextra e -pedantic, e o código
+> compila sem nenhum warning. Sem o Make, é um único comando:"
 
 ```sh
 gcc -std=c99 -Wall -Wextra -pedantic -O2 -g src/*.c -o jvm -lm
 ```
 
-## 0:55–1:30 · Leitor-exibidor (Daniel Morais)
+## 1:00–1:45 · Rodar como leitor-exibidor (Daniel)
 
 ```sh
-./jvm view examples/fatorial.class > fatorial.txt
+./jvm view examples/fatorial.class | less
 ```
 
-**Tela:** `fatorial.txt` no editor: o começo (GENERAL INFORMATION), depois
-buscar `[1] main`.
+**Mostrar:** o início (GENERAL INFORMATION) e depois o bytecode do `main`
+(no less, digitar `/main` e Enter).
 
-> "Com view, a JVM funciona como o leitor-exibidor da primeira entrega: mostra
-> o magic number, a versão (52 é o Java 8), o pool de constantes com os
-> valores resolvidos, os fields, os métodos e os atributos. No main, o
-> bytecode aparece com os operandos resolvidos no pool: o invokestatic #3
-> mostra fatorial.fat, que recebe e devolve int."
+> "Para usar o leitor-exibidor, rodamos jvm view com o arquivo .class. Ele
+> mostra as informações gerais, como o magic number e a versão, o pool de
+> constantes, os campos, os métodos e os atributos. No bytecode, cada
+> instrução aparece com o mnemônico, e os operandos que apontam para o pool
+> mostram a constante: o invokestatic #3 é a chamada de fatorial.fat."
 
-## 1:30–2:10 · Interpretador (Gabriel Pinto)
+## 1:45–2:25 · Rodar como interpretador (Gabriel)
 
 ```sh
 ./jvm run examples/fatorial.class
-./jvm run examples/Belote.class | head -20
 ```
 
-> "Com run, a JVM executa o main. O fatorial imprime 720. O Belote usa três
-> classes, Belote, Carta e Jogador, que são carregadas do mesmo diretório. O
-> laço principal lê o opcode no pc do frame atual e chama a função dele em
-> uma tabela, a mesma tabela de opcodes do exibidor, que ganhou uma coluna com
-> o handler. Assim não há um switch gigante."
+> "Para executar o programa, usamos jvm run. A JVM carrega a classe, executa
+> o método main e imprime o resultado: o fatorial de 6, 720. O laço principal
+> lê cada instrução do bytecode e chama a função que a executa."
 
-## 2:10–2:50 · Objetos e arrays (Antonio Coelho)
+## 2:25–2:55 · Programa com várias classes (Antonio)
 
 ```sh
-./jvm run examples/vetor_8.class | head -8
-./jvm run examples/multi.class
+./jvm run examples/Belote.class
 ```
 
-> "Objetos e arrays ficam no heap, com um cabeçalho comum que diz a classe e o
-> tipo. Cada elemento do array ocupa o tamanho do tipo. A referência guardada
-> na pilha não é um ponteiro: é um índice de 32 bits numa tabela que guarda o
-> ponteiro de cada objeto, então ela cabe num slot em qualquer máquina. O
-> multi cria uma matriz de String com multianewarray."
+> "O Belote usa três classes: Belote, Carta e Jogador. A JVM carrega as outras
+> classes do mesmo diretório quando o programa as usa pela primeira vez, e o
+> programa cria objetos e arrays normalmente."
 
-## 2:50–3:15 · Carga das classes e `<clinit>` (Lucas Mendes)
+## 2:55–3:35 · Instruções não implementadas e encerramento (Leonardo)
 
-```sh
-./jvm run examples/Belote.class | head -12
-```
-
-> "As classes são carregadas sob demanda, na primeira vez que são usadas: o
-> Belote carrega Carta e Jogador do mesmo diretório. Antes do primeiro uso, o
-> <clinit> de cada classe roda, e a superclasse é inicializada primeiro."
-
-## 3:15–3:55 · Chamadas e exceções (Leonardo Mileo)
-
-```sh
-./jvm run examples/method_test.class
-./jvm run examples/interface_test.class
-```
-
-> "Cada chamada de método cria um frame, com as variáveis locais e a pilha de
-> operandos, que guardam valores de 32 bits; long e double ocupam dois. O
-> invokevirtual e o invokeinterface escolhem o método pela classe real do
-> objeto. O athrow procura um handler na tabela de exceções e desempilha
-> frames até achar um. Uma exceção sem tratamento, ou gerada pela própria JVM,
-> como a divisão por zero, é impressa como na JVM do Java e encerra com
-> código 1."
-
-## 3:55–4:25 · Testes contra a JVM do Java (Daniel Morais)
-
-```sh
-make test-jvm
-```
-
-> "O make test-jvm executa os 14 exemplos da disciplina que têm main e a nossa
-> classe de teste do wide, e compara a saída com a da JVM do Java: todos
-> iguais."
-
-## 4:25–5:00 · Instruções não implementadas e encerramento (Gabriel Pinto)
-
-```sh
-javac --release 8 Lambda.java
-./jvm run Lambda.class
-```
-
-> "Das 202 instruções da JVM, implementamos 201. A que falta é o
-> invokedynamic, usado pelas lambdas e pela concatenação de strings do Java 9
-> em diante. Quando ela aparece, a JVM encerra com esta mensagem. Por isso os
-> programas devem ser compilados com --release 8 e sem lambdas. Também
-> ficaram de fora threads, coletor de lixo e o verificador de tipos completo.
-> A arquitetura e as atividades de cada um estão na wiki do projeto. Obrigado!"
-
-`Lambda.java`, para o último bloco (não faz parte do repositório):
-
-```java
-public class Lambda {
-    public static void main(String[] args) {
-        Runnable r = () -> System.out.println("oi");
-        r.run();
-    }
-}
-```
-
-Saída esperada:
-
-```
-Erro fatal da JVM: invokedynamic não é suportado (em Lambda.main): lambdas e a
-concatenação de strings do Java 9+ usam essa instrução. Compile com javac
---release 8 e sem lambdas.
-```
+> "Implementamos 201 das 202 instruções da JVM. A única que não foi
+> implementada é o invokedynamic, usado pelas lambdas e pela concatenação de
+> strings do Java 9 em diante. Se ele aparecer, a JVM encerra com uma
+> mensagem de erro. Por isso, os programas devem ser compilados com
+> javac --release 8 e sem lambdas. Também ficaram de fora as threads e o
+> coletor de lixo. A documentação e a divisão do trabalho estão na wiki do
+> projeto. Obrigado!"
 
 ---
 
-## Checklist de gravação
+## Checklist
 
-- [ ] Número do grupo e nome dos cinco membros na abertura
-- [ ] Compilação do zero (`make clean`, `make`) e o comando sem o Make
-- [ ] `./jvm view` (leitor-exibidor) com o bytecode resolvido no pool
-- [ ] `./jvm run` (interpretador) com pelo menos um programa
-- [ ] Falou explicitamente que o `invokedynamic` não foi implementado
-- [ ] Duração total de no máximo 5:00
+- [ ] Número do grupo e nomes na abertura
+- [ ] Compilação (`make`) e o comando sem o Make
+- [ ] `./jvm view` (leitor)
+- [ ] `./jvm run` (interpretador)
+- [ ] Falou que o `invokedynamic` não foi implementado
+- [ ] No máximo 5 minutos
